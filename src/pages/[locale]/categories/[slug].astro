@@ -23,29 +23,34 @@ const altLang = LOCALES[locale].altTitleLang;
 const altTitle = category.title[altLang];
 ---
 <Base locale={locale} path={`categories/${idSlug(category.id, category.slug)}/`} title={title.text} description={`${cTitle} — ${title.text}`}>
-  <div class="container-x pt-10 max-w-4xl">
+  <div class="container-x pt-6 md:pt-8 max-w-5xl">
     <Breadcrumbs items={[
       { label: t('nav.home'), href: url.home(locale) },
       { label: cTitle, href: url.chapter(locale, chapter) },
       { label: title.text },
     ]} />
-    <header class="mt-8">
-      <p class="eyebrow"><a href={url.chapter(locale, chapter)} class="no-underline hover:underline">{cTitle}</a> · {t('category.label')}</p>
-      <h1 class="h-display text-3xl md:text-5xl text-primary mt-2" lang={title.fallback ? title.lang : undefined}>{title.text}</h1>
-      {altTitle && <p class:list={['mt-3 text-lg text-muted', CONTENT_TEXT_CLASS[altLang], altLang === 'en' && 'text-base']} lang={altLang}>{altTitle}</p>}
-      <p class="mt-4 text-muted">{n('count.topics', topicList.length)}</p>
+    <header class="mt-6">
+      <h1 class="h-display text-[1.75rem] md:text-[2.4rem]" lang={title.fallback ? title.lang : undefined}>{title.text}</h1>
+      {altTitle && <p class:list={['mt-2', CONTENT_TEXT_CLASS[altLang], altLang === 'ar' ? 'text-2xl text-primary font-semibold leading-[1.7] ltr:text-left' : 'text-base text-muted']} lang={altLang}>{altTitle}</p>}
+      <p class="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
+        <span class="count">{n('count.topics', topicList.length)}</span>
+        <a href={url.chapter(locale, chapter)} class="hover:text-primary">{cTitle}</a>
+      </p>
     </header>
 
     {topicList.length === 0 ? (
-      <p class="mt-10 p-5 rounded-lg bg-sunken text-sm text-muted">{t('category.empty')}</p>
+      <p class="mt-8 p-5 panel text-sm text-muted">{t('category.empty')}</p>
     ) : (
-      <ol class="index-list mt-10 border-y border-line">
-        {topicList.map((tp, i) => { const tt = displayTitle(tp.title, locale); return (
+      <ol class="mt-8 grid gap-3 sm:grid-cols-2">
+        {topicList.map((tp, i) => { const tt = displayTitle(tp.title, locale); const at = altLang === 'ar' ? tp.title.ar : undefined; return (
           <li>
-            <a href={url.topic(locale, tp)} class="group flex items-baseline gap-4 py-4 no-underline">
-              <span class="text-sm text-muted tabular-nums w-7 shrink-0">{i + 1}</span>
-              <span class="flex-1 group-hover:text-primary-2 group-hover:underline" lang={tt.fallback ? tt.lang : undefined}>{tt.text}</span>
-              <span class="text-muted text-sm tabular-nums shrink-0">{n('count.verses', tp.verses.length)}</span>
+            <a href={url.topic(locale, tp)} class="card h-full p-4 flex items-start gap-3.5">
+              <span class="num-tile !bg-sunken !text-muted !font-semibold">{i + 1}</span>
+              <span class="flex-1 min-w-0">
+                <span class="block font-medium text-ink" lang={tt.fallback ? tt.lang : undefined}>{tt.text}</span>
+                {at && <span class="block t-ar text-muted mt-0.5" style="line-height:1.7" lang="ar">{at}</span>}
+                <span class="count mt-2">{n('count.verses', tp.verses.length)}</span>
+              </span>
             </a>
           </li>
         ); })}

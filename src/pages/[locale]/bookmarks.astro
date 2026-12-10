@@ -13,11 +13,11 @@ const { t } = useT(locale);
 const labels = { topic: t('topic.label'), verse: t('nav.verses'), remove: t('bookmarks.clear') };
 ---
 <Base locale={locale} path="bookmarks/" title={t('bookmarks.title')}>
-  <div class="container-x pt-10 max-w-3xl min-h-[50vh]">
+  <div class="container-x pt-6 md:pt-8 max-w-3xl min-h-[50vh]">
     <Breadcrumbs items={[{ label: t('nav.home'), href: url.home(locale) }, { label: t('bookmarks.title') }]} />
-    <h1 class="h-display text-4xl text-primary mt-8">{t('bookmarks.title')}</h1>
-    <p id="bm-empty" class="mt-6 text-muted" hidden>{t('bookmarks.empty')}</p>
-    <ol id="bm-list" class="index-list mt-8 border-y border-line empty:border-0" data-locale={locale} data-title-lang={LOCALES[locale].titleLangs[0]} data-labels={JSON.stringify(labels)}></ol>
+    <h1 class="h-display text-[1.75rem] md:text-[2.4rem] mt-6">{t('bookmarks.title')}</h1>
+    <p id="bm-empty" class="mt-6 panel p-6 text-muted" hidden>{t('bookmarks.empty')}</p>
+    <ol id="bm-list" class="mt-6 flex flex-col gap-3" data-locale={locale} data-title-lang={LOCALES[locale].titleLangs[0]} data-labels={JSON.stringify(labels)}></ol>
     <noscript><p class="mt-6 text-muted">{t('bookmarks.empty')}</p></noscript>
   </div>
 </Base>
@@ -38,13 +38,13 @@ const labels = { topic: t('topic.label'), verse: t('nav.verses'), remove: t('boo
     empty.hidden = items.length > 0;
     for (const r of items) {
       const li = document.createElement('li');
-      li.className = 'flex items-center gap-3 py-3.5';
+      li.className = 'card flex items-center gap-3 p-3 ps-4';
       const chip = document.createElement('span');
       chip.className = 'chip shrink-0';
       chip.textContent = r.kind === 'topic' ? L.topic : L.verse;
       const a = document.createElement('a');
       a.href = `/${locale}/${r.path}`;
-      a.className = 'flex-1 min-w-0';
+      a.className = 'flex-1 min-w-0 font-medium no-underline hover:text-primary';
       const title = r.titles[lang] ?? r.titles.en ?? r.titles.ur ?? r.titles.ar ?? r.id;
       a.textContent = title;
       if (!r.titles[lang]) a.lang = r.titles.en ? 'en' : r.titles.ur ? 'ur' : 'ar';

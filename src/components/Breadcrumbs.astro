@@ -11,10 +11,10 @@ const ld = {
   <ol class="flex flex-wrap items-center gap-x-2 gap-y-1">
     {items.map((it, i) => (
       <li class="flex items-center gap-2 min-w-0">
-        {i > 0 && <span aria-hidden="true" class="text-line">/</span>}
+        {i > 0 && <svg class="flip-rtl text-muted/60 shrink-0" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>}
         {it.href && i < items.length - 1
-          ? <a href={it.href} lang={it.lang} class="hover:text-ink truncate max-w-[22ch] sm:max-w-[40ch]">{it.label}</a>
-          : <span aria-current="page" lang={it.lang} class="text-ink truncate max-w-[30ch] sm:max-w-[50ch]">{it.label}</span>}
+          ? <a href={it.href} lang={it.lang} class="hover:text-primary no-underline hover:underline truncate max-w-[22ch] sm:max-w-[40ch]">{it.label}</a>
+          : <span aria-current="page" lang={it.lang} class="text-ink font-medium truncate max-w-[30ch] sm:max-w-[50ch]">{it.label}</span>}
       </li>
     ))}
   </ol>

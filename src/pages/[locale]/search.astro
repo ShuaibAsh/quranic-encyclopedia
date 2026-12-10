@@ -10,8 +10,8 @@ const locale = Astro.params.locale as Locale;
 const { t } = useT(locale);
 ---
 <Base locale={locale} path="search/" title={t('nav.search')}>
-  <div class="container-x pt-14 max-w-3xl min-h-[60vh]">
-    <h1 class="h-display text-4xl text-primary mb-8">{t('search.label')}</h1>
+  <div class="container-x pt-10 md:pt-14 max-w-3xl min-h-[60vh]">
+    <h1 class="h-display text-[1.75rem] md:text-[2.4rem] mb-6">{t('search.label')}</h1>
     <SearchBox locale={locale} autofocus verseLimit={20} />
   </div>
 </Base>

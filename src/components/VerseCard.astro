@@ -7,6 +7,8 @@ import type { Locale } from '../i18n/config';
 import { LOCALES } from '../i18n/config';
 import { useT } from '../i18n/ui';
 import { surahByNumber, url, verseByKey } from '../lib/data';
+import Icon from './Icon.astro';
+import BookmarkButton from './BookmarkButton.astro';
 
 interface Props { locale: Locale; verseKey: string; currentTopicId?: number; index?: number }
 const { locale, verseKey, currentTopicId, index } = Astro.props;
@@ -19,11 +21,9 @@ const others = v.topicIds.filter((id) => id !== currentTopicId).length;
 const refLabel = `${v.surah}:${v.ayah}`;
 const copyText = [v.arabic, tr, `— ${locale === 'en' ? 'Qur’an' : 'القرآن'} ${refLabel} (${locale === 'en' ? surah.nameEn : surah.nameAr})`].filter(Boolean).join('\n\n');
 ---
-<article class="verse py-8" id={index !== undefined ? `v-${index + 1}` : undefined} data-verse={verseKey}>
-  <header class="flex items-center gap-3 mb-4 text-sm">
-    <a href={url.verse(locale, verseKey)} class="no-underline inline-flex items-center gap-2 text-primary-2 font-medium">
-      <span class="tabular-nums" dir="ltr">{refLabel}</span>
-    </a>
+<article class="verse card p-5 md:p-7" id={index !== undefined ? `v-${index + 1}` : undefined} data-verse={verseKey}>
+  <header class="flex flex-wrap items-center gap-x-3 gap-y-1 mb-3 text-sm">
+    <a href={url.verse(locale, verseKey)} class="ref-pill" aria-label={`${t('verse.open')} ${refLabel}`}><span dir="ltr">{refLabel}</span></a>
     <span class="text-muted">
       <span class="t-ar">{surah.nameAr}</span>
       {locale === 'en' && <span class="ms-1">· {surah.nameEn}</span>}
@@ -32,23 +32,24 @@ const copyText = [v.arabic, tr, `— ${locale === 'en' ? 'Qur’an' : 'القر�
 
   {v.arabic
     ? <p class="quran text-ink" lang="ar">{v.arabic}</p>
-    : <p class="text-sm text-accent-text italic">{t('verse.arabicMissing')}</p>}
+    : <p class="text-sm text-accent-text">{t('verse.arabicMissing')}</p>}
 
   {trLang && (tr
-    ? <p class:list={['translation mt-4 text-[1.05rem] text-ink/90', trLang === 'ur' && 'text-[1.1rem]']} lang={trLang}>{tr}</p>
-    : <p class="translation mt-4 text-sm text-muted italic">{t('verse.translationMissing')}</p>)}
+    ? <p class:list={['translation mt-4 text-[1.02rem] text-ink/90 leading-relaxed', trLang === 'ur' && 'text-[1.08rem]']} lang={trLang}>{tr}</p>
+    : <p class="translation mt-4 text-sm text-muted">{t('verse.translationMissing')}</p>)}
 
-  <footer class="mt-4 flex flex-wrap items-center gap-1 -ms-2">
-    <button type="button" class="btn-ghost" data-copy={copyText} data-copied-label={t('verse.copied')}>
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg>
+  <footer class="mt-5 pt-4 border-t border-line flex flex-wrap items-center gap-2">
+    <button type="button" class="btn-outline" data-copy={copyText} data-copied-label={t('verse.copied')}>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg>
       <span>{t('verse.copy')}</span>
     </button>
-    <button type="button" class="btn-ghost" data-share={url.verse(locale, verseKey)} data-share-title={refLabel}>
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"></path></svg>
+    <button type="button" class="btn-outline" data-share={url.verse(locale, verseKey)} data-share-title={refLabel}>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"></path></svg>
       <span>{t('verse.share')}</span>
     </button>
+    <BookmarkButton locale={locale} kind="verse" id={verseKey} path={`verses/${v.surah}/${v.ayah}/`} titles={{ en: `${surah.nameEn} ${refLabel}`, ur: `${surah.nameAr} ${refLabel}`, ar: `${surah.nameAr} ${refLabel}` }} />
     {currentTopicId !== undefined && others > 0 && (
-      <a class="btn-ghost no-underline" href={url.verse(locale, verseKey)}>{n('verse.alsoIn', others)}</a>
+      <a class="btn-ghost text-primary ms-auto" href={url.verse(locale, verseKey)}>{n('verse.alsoIn', others)} <Icon name="arrow-next" /></a>
     )}
   </footer>
 </article>

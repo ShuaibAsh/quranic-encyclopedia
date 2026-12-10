@@ -2,19 +2,20 @@
 import type { Locale } from '../i18n/config';
 import { LOCALES } from '../i18n/config';
 import { useT } from '../i18n/ui';
+import Icon from './Icon.astro';
 interface Props { locale: Locale }
 const { t } = useT(Astro.props.locale);
 const hasTranslation = LOCALES[Astro.props.locale].translation !== null;
 ---
-<div class="flex flex-wrap items-center gap-2 text-sm text-muted" aria-label={t('prefs.title')} role="group">
-  {hasTranslation && <label class="btn-ghost cursor-pointer select-none">
-    <input type="checkbox" class="accent-[var(--c-primary-2)]" data-pref="translation" checked />
+<div class="flex flex-wrap items-center gap-2 text-sm" aria-label={t('prefs.title')} role="group">
+  {hasTranslation && <label class="btn-outline cursor-pointer select-none">
+    <input type="checkbox" class="accent-[var(--c-primary)] size-3.5" data-pref="translation" checked />
     {t('prefs.translation')}
   </label>}
-  <span class="inline-flex items-center rounded-md border border-line">
-    <span class="px-2 hidden sm:inline">{t('prefs.arabicSize')}</span>
-    <button type="button" class="btn-ghost" data-pref="size-down" aria-label={`${t('prefs.arabicSize')} −`}><span class="t-ar text-sm">ا</span>−</button>
-    <button type="button" class="btn-ghost" data-pref="size-up" aria-label={`${t('prefs.arabicSize')} +`}><span class="t-ar text-lg">ا</span>+</button>
+  <span class="inline-flex items-center rounded-full border border-line bg-surface p-0.5">
+    <span class="ps-3 pe-1 text-muted hidden sm:inline whitespace-nowrap">{t('prefs.arabicSize')}</span>
+    <button type="button" class="btn-ghost !gap-0.5 !px-2.5 !py-1" data-pref="size-down" aria-label={`${t('prefs.arabicSize')} −`}><span class="t-ar text-sm leading-none" aria-hidden="true">ا</span><Icon name="minus" size={13} /></button>
+    <button type="button" class="btn-ghost !gap-0.5 !px-2.5 !py-1" data-pref="size-up" aria-label={`${t('prefs.arabicSize')} +`}><span class="t-ar text-lg leading-none" aria-hidden="true">ا</span><Icon name="plus" size={13} /></button>
   </span>
 </div>
 <script>

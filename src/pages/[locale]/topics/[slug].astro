@@ -8,7 +8,7 @@ import ReadingPrefs from '../../../components/ReadingPrefs.astro';
 import BookmarkButton from '../../../components/BookmarkButton.astro';
 import { CONTENT_TEXT_CLASS, LOCALES, LOCALE_CODES, type Locale } from '../../../i18n/config';
 import { useT } from '../../../i18n/ui';
-import { categoryById, chapterById, chapterTitle, displayTitle, siblings, topics, url, verseByKey } from '../../../lib/data';
+import { categoryById, chapterById, chapterTitle, displayTitle, siblings, topicById, topics, url, verseByKey } from '../../../lib/data';
 import { idSlug } from '../../../lib/text';
 import type { Topic } from '../../../schemas/processed';
 
@@ -29,9 +29,10 @@ const trLang = LOCALES[locale].translation;
 const description = ((trLang ? firstVerse?.translations[trLang] : firstVerse?.arabic) ?? title.text).slice(0, 155);
 const altLang = LOCALES[locale].altTitleLang;
 const altTitle = topic.title[altLang];
+const siblingTopics = category ? category.topicIds.map((id) => topicById.get(id)!) : chapter.directTopicIds.map((id) => topicById.get(id)!);
 ---
 <Base locale={locale} path={`topics/${idSlug(topic.id, topic.slug)}/`} title={title.text} description={description}>
-  <div class="container-x pt-10 max-w-[var(--measure)]">
+  <div class="container-x pt-6 md:pt-8">
     <Breadcrumbs items={[
       { label: t('nav.home'), href: url.home(locale) },
       { label: cTitle, href: url.chapter(locale, chapter) },
@@ -39,28 +40,65 @@ const altTitle = topic.title[altLang];
       { label: title.text },
     ]} />
 
-    <header class="mt-8 pb-8 border-b border-line">
-      <p class="eyebrow">
-        <a href={url.chapter(locale, chapter)} class="no-underline hover:underline">{cTitle}</a>
-        {category && <> · <a href={url.category(locale, category)} class="no-underline hover:underline">{gTitle}</a></>}
-      </p>
-      <h1 class="h-display text-3xl md:text-[2.6rem] text-primary mt-3" lang={title.fallback ? title.lang : undefined}>{title.text}</h1>
-      {altTitle && <p class:list={['mt-3 text-xl text-muted', CONTENT_TEXT_CLASS[altLang], altLang === 'en' && 'text-base']} lang={altLang}>{altTitle}</p>}
-      <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <span class="flex items-center gap-2"><span class="chip">{n('count.verses', topic.verses.length)}</span><BookmarkButton locale={locale} kind="topic" id={String(topic.id)} path={`topics/${idSlug(topic.id, topic.slug)}/`} titles={topic.title} /></span>
-        <ReadingPrefs locale={locale} />
+    <div class="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-12">
+      <div class="min-w-0">
+        <header class="pb-6 border-b border-line">
+          <h1 class="h-display text-[1.75rem] md:text-[2.4rem]" lang={title.fallback ? title.lang : undefined}>{title.text}</h1>
+          {altTitle && <p class:list={['mt-2', CONTENT_TEXT_CLASS[altLang], altLang === 'ar' ? 'text-2xl text-primary font-semibold leading-[1.7] ltr:text-left' : 'text-base text-muted']} lang={altLang}>{altTitle}</p>}
+          <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <span class="flex flex-wrap items-center gap-2">
+              <span class="count">{n('count.verses', topic.verses.length)}</span>
+              <BookmarkButton class="qe-bookmark-page" locale={locale} kind="topic" id={String(topic.id)} path={`topics/${idSlug(topic.id, topic.slug)}/`} titles={topic.title} />
+            </span>
+            <ReadingPrefs locale={locale} />
+          </div>
+        </header>
+
+        <div class="mt-6 flex flex-col gap-4">
+          {topic.verses.map((key, i) => <VerseCard locale={locale} verseKey={key} currentTopicId={topic.id} index={i} />)}
+        </div>
+
+        {siblingTopics.length > 1 && (
+          <details class="lg:hidden card mt-8 overflow-hidden">
+            <summary class="flex items-center gap-3 p-4 hover:bg-sunken transition-colors">
+              <span class="flex-1 min-w-0 font-semibold">{category ? gTitle : cTitle}</span>
+              <span class="count">{n('count.topics', siblingTopics.length)}</span>
+              <svg class="chev text-muted shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
+            </summary>
+            <ol class="flex flex-col gap-0.5 p-2 border-t border-line">
+              {siblingTopics.map((tp) => { const tt = displayTitle(tp.title, locale); return (
+                <li><a href={url.topic(locale, tp)} class="row-link !py-2.5 !px-2 text-[0.95rem] justify-between" aria-current={tp.id === topic.id ? 'page' : undefined}>
+                  <span class="min-w-0" lang={tt.fallback ? tt.lang : undefined}>{tt.text}</span>
+                  <span class="text-xs text-muted tabular-nums shrink-0">{tp.verses.length}</span>
+                </a></li>
+              ); })}
+            </ol>
+          </details>
+        )}
+
+        <PrevNext
+          locale={locale}
+          prev={prev && { href: url.topic(locale, prev), label: displayTitle(prev.title, locale).text }}
+          next={next && { href: url.topic(locale, next), label: displayTitle(next.title, locale).text }}
+        />
       </div>
-    </header>
 
-    <div class="divide-y divide-line">
-      {topic.verses.map((key, i) => <VerseCard locale={locale} verseKey={key} currentTopicId={topic.id} index={i} />)}
+      {siblingTopics.length > 1 && (
+        <aside class="hidden lg:block" aria-labelledby="siblings-title">
+          <div class="sticky top-24 card p-3 max-h-[calc(100dvh-7.5rem)] overflow-auto scroll-fade">
+            <h2 id="siblings-title" class="px-2 pt-1 pb-3 mb-1 border-b border-line"><a href={category ? url.category(locale, category) : url.chapter(locale, chapter)} class="font-semibold text-[0.95rem] text-ink no-underline hover:text-primary">{category ? gTitle : cTitle}</a></h2>
+            <ol class="flex flex-col gap-0.5">
+              {siblingTopics.map((tp) => { const tt = displayTitle(tp.title, locale); return (
+                <li><a href={url.topic(locale, tp)} class="row-link !py-2 !px-2 text-sm justify-between" aria-current={tp.id === topic.id ? 'page' : undefined}>
+                  <span class="min-w-0" lang={tt.fallback ? tt.lang : undefined}>{tt.text}</span>
+                  <span class="text-xs text-muted tabular-nums shrink-0">{tp.verses.length}</span>
+                </a></li>
+              ); })}
+            </ol>
+          </div>
+        </aside>
+      )}
     </div>
-
-    <PrevNext
-      locale={locale}
-      prev={prev && { href: url.topic(locale, prev), label: displayTitle(prev.title, locale).text }}
-      next={next && { href: url.topic(locale, next), label: displayTitle(next.title, locale).text }}
-    />
   </div>
   <VerseActions />
 </Base>

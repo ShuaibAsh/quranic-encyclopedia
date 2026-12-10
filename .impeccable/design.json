@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T12:00:00Z",
+  "title": "Design System: Quranic Encyclopedia",
+  "extensions": {
+    "colorMeta": {
+      "primary": { "role": "primary", "displayName": "Deep Reading Teal", "canonical": "#17787e", "tonalRamp": ["#0b3a3d", "#0f5156", "#11636a", "#17787e", "#2ca4ab", "#7ccfd3", "#c4eaec", "#e8f5f6"] },
+      "primary-pressed": { "role": "primary", "displayName": "Pressed Teal", "canonical": "#11636a" },
+      "accent": { "role": "primary", "displayName": "Bright Lagoon Teal", "canonical": "#2ca4ab" },
+      "tint": { "role": "primary", "displayName": "Teal Mist", "canonical": "#e8f5f6" },
+      "notice": { "role": "secondary", "displayName": "Ochre Notice", "canonical": "#8a5a00", "tonalRamp": ["#3d2800", "#5c3c00", "#8a5a00", "#a87314", "#c99640", "#e5b567", "#f1d9ad", "#faf0dd"] },
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "#1f2125", "tonalRamp": ["#121417", "#1f2125", "#383d44", "#5e636b", "#a0a6ae", "#d5d9de", "#e6e8eb", "#f6f7f8"] },
+      "muted": { "role": "neutral", "displayName": "Slate Muted", "canonical": "#5e636b" },
+      "line": { "role": "neutral", "displayName": "Hairline", "canonical": "#e6e8eb" },
+      "line-strong": { "role": "neutral", "displayName": "Firm Hairline", "canonical": "#d5d9de" },
+      "bg": { "role": "neutral", "displayName": "Paper White", "canonical": "#ffffff" },
+      "surface": { "role": "neutral", "displayName": "Paper White (surface)", "canonical": "#ffffff" },
+      "sunken": { "role": "neutral", "displayName": "Sunken Grey", "canonical": "#f6f7f8" },
+      "dark-bg": { "role": "neutral", "displayName": "Night Charcoal", "canonical": "#121417" },
+      "dark-surface": { "role": "neutral", "displayName": "Raised Charcoal", "canonical": "#1a1d21" },
+      "dark-sunken": { "role": "neutral", "displayName": "Deep Charcoal", "canonical": "#0e1013" },
+      "dark-tint": { "role": "primary", "displayName": "Night Teal Mist", "canonical": "#1b3235" },
+      "dark-ink": { "role": "neutral", "displayName": "Night Ink", "canonical": "#e8eaed" },
+      "dark-muted": { "role": "neutral", "displayName": "Night Muted", "canonical": "#a0a6ae" },
+      "dark-line": { "role": "neutral", "displayName": "Night Hairline", "canonical": "#2a2e34" },
+      "dark-line-strong": { "role": "neutral", "displayName": "Night Firm Hairline", "canonical": "#383d44" },
+      "dark-primary": { "role": "primary", "displayName": "Night Teal", "canonical": "#5cc8ce" },
+      "dark-primary-pressed": { "role": "primary", "displayName": "Night Teal Pressed", "canonical": "#7ad3d8" },
+      "dark-on-primary": { "role": "neutral", "displayName": "Ink on Night Teal", "canonical": "#0f1b1c" },
+      "dark-notice": { "role": "secondary", "displayName": "Night Ochre", "canonical": "#e5b567" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Page titles; 1.75rem mobile to 2.4rem desktop. Nastaliq 700 / lh 2 on Urdu pages, Naskh 600 / lh 1.6 on Arabic pages." },
+      "display-home": { "displayName": "Home Display", "purpose": "Home heading only; 2rem mobile to 3rem desktop." },
+      "headline": { "displayName": "Section Headline", "purpose": "Section headings on home, browse and about." },
+      "body": { "displayName": "Body", "purpose": "Interface copy and translations; reading columns cap at 48rem." },
+      "label": { "displayName": "Label", "purpose": "Counts, references and metadata in tabular numerals; never uppercase." },
+      "quran": { "displayName": "Quran", "purpose": "Every verse, in Naskh, at the reader-adjustable --quran-size. Characters never altered." },
+      "arabic-ui": { "displayName": "Arabic UI", "purpose": "Interface text on Arabic pages." },
+      "urdu": { "displayName": "Urdu", "purpose": "Interface text and translations on Urdu pages, in Nastaliq." }
+    },
+    "shadows": [
+      { "name": "card", "value": "0 1px 2px rgba(31,33,37,0.04), 0 2px 8px rgba(31,33,37,0.04)", "purpose": "Every card at rest. Dark: 0 1px 2px rgba(0,0,0,0.3)." },
+      { "name": "lift", "value": "0 2px 4px rgba(31,33,37,0.04), 0 10px 24px rgba(31,33,37,0.08)", "purpose": "Hovered linked cards, with translateY(-1px)." },
+      { "name": "pop", "value": "0 8px 28px rgba(31,33,37,0.1)", "purpose": "Home search pill, mobile menu sheet, search results popover." },
+      { "name": "focus-halo", "value": "0 0 0 4px color-mix(in srgb, #2ca4ab 18%, transparent)", "purpose": "Search fields on focus." }
+    ],
+    "motion": [
+      { "name": "state", "value": "0.15s ease", "purpose": "Background and color changes on buttons, rows, fields." },
+      { "name": "lift", "value": "0.25s cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Card shadow and 1px rise on hover." },
+      { "name": "disclosure", "value": "0.2s ease", "purpose": "Chevron rotation on details. All motion is removed under prefers-reduced-motion." }
+    ],
+    "breakpoints": [
+      { "name": "min-420", "value": "420px" },
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Filled teal pill; one primary action per view (Search, Read more).",
+      "html": "<button class=\"ds-btn\">Search <svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg></button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; height: 2.75rem; padding-inline: 1.4rem; border-radius: 999px; border: 0; cursor: pointer; background: #17787e; color: #ffffff; font-family: 'Noto Sans Variable', 'Noto Sans', system-ui, sans-serif; font-weight: 600; font-size: 0.95rem; white-space: nowrap; transition: background-color 0.15s ease; } .ds-btn:hover { background: #11636a; } .ds-btn:focus-visible { outline: 2px solid #2ca4ab; outline-offset: 2px; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Verse actions: copy, share, bookmark.",
+      "html": "<button class=\"ds-btn-outline\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"12\" height=\"12\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h10\"/></svg>Copy</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; gap: 0.4rem; font-family: 'Noto Sans Variable', 'Noto Sans', system-ui, sans-serif; font-size: 0.85rem; font-weight: 500; color: #1f2125; padding: 0.35rem 0.85rem; border-radius: 999px; border: 1px solid #e6e8eb; background: #ffffff; cursor: pointer; transition: border-color 0.15s ease, background-color 0.15s ease; } .ds-btn-outline:hover { border-color: #d5d9de; background: #f6f7f8; } .ds-btn-outline:focus-visible { outline: 2px solid #2ca4ab; outline-offset: 2px; }"
+    },
+    {
+      "name": "Ghost Nav Button",
+      "kind": "nav",
+      "refersTo": "button-ghost",
+      "description": "Header navigation pills; the current section sits in Teal Mist.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-btn-ghost\" href=\"#\" aria-current=\"page\">Browse</a><a class=\"ds-btn-ghost\" href=\"#\">Bookmarks</a><a class=\"ds-btn-ghost\" href=\"#\">About</a></nav>",
+      "css": ".ds-nav { display: flex; gap: 0.25rem; font-family: 'Noto Sans Variable', 'Noto Sans', system-ui, sans-serif; } .ds-btn-ghost { display: inline-flex; align-items: center; font-size: 0.875rem; font-weight: 500; color: #5e636b; padding: 0.4rem 0.8rem; border-radius: 999px; text-decoration: none; transition: background-color 0.15s ease, color 0.15s ease; } .ds-btn-ghost:hover { color: #1f2125; background: #f6f7f8; } .ds-btn-ghost[aria-current='page'] { color: #17787e; background: #e8f5f6; } .ds-btn-ghost:focus-visible { outline: 2px solid #2ca4ab; outline-offset: 2px; }"
+    },
+    {
+      "name": "Language Switch",
+      "kind": "nav",
+      "refersTo": "lang-switch-current",
+      "description": "Pill track with each language label in its own script; current is filled teal.",
+      "html": "<nav class=\"ds-lang\"><a href=\"#\" aria-current=\"true\">EN</a><a href=\"#\" lang=\"ur\" style=\"font-family:'Noto Nastaliq Urdu',serif\">اردو</a><a href=\"#\" lang=\"ar\" style=\"font-family:'Noto Naskh Arabic',serif\">عربي</a></nav>",
+      "css": ".ds-lang { display: inline-flex; align-items: center; padding: 3px; border: 1px solid #e6e8eb; border-radius: 999px; background: #ffffff; font-family: 'Noto Sans Variable', 'Noto Sans', system-ui, sans-serif; } .ds-lang a { display: inline-flex; align-items: center; height: 1.75rem; padding: 0 0.75rem; border-radius: 999px; font-size: 0.8rem; font-weight: 500; color: #5e636b; text-decoration: none; line-height: 1; } .ds-lang a:hover { color: #1f2125; } .ds-lang a[aria-current='true'] { background: #17787e; color: #ffffff; }"
+    },
+    {
+      "name": "Search Field (large)",
+      "kind": "input",
+      "refersTo": "search-field-lg",
+      "description": "The front door: white pill with pop shadow and the teal Search button inside.",
+      "html": "<form class=\"ds-search\" role=\"search\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#5e636b\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.5-3.5\"/></svg><input type=\"search\" placeholder=\"Search a theme or a verse reference\" aria-label=\"Search\"><button type=\"submit\">Search</button></form>",
+      "css": ".ds-search { display: flex; align-items: center; gap: 0.75rem; height: 4rem; padding-inline: 1.5rem 0.6rem; background: #ffffff; border: 1px solid #e6e8eb; border-radius: 999px; box-shadow: 0 8px 28px rgba(31,33,37,0.1); font-family: 'Noto Sans Variable', 'Noto Sans', system-ui, sans-serif; font-size: 1.05rem; transition: border-color 0.15s ease, box-shadow 0.2s ease; } .ds-search:focus-within { border-color: #2ca4ab; box-shadow: 0 8px 28px rgba(31,33,37,0.1), 0 0 0 4px rgba(44,164,171,0.18); } .ds-search input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; color: #1f2125; outline: none; caret-color: #17787e; } .ds-search button { height: 2.9rem; padding-inline: 1.6rem; border: 0; border-radius: 999px; background: #17787e; color: #ffffff; font: inherit; font-weight: 600; font-size: 0.95rem; cursor: pointer; transition: background-color 0.15s ease; } .ds-search button:hover { background: #11636a; }"
+    },
+    {
+      "name": "Theme Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Linked card for popular themes: Arabic title, local title, count pill; lifts on hover.",
+      "html": "<a class=\"ds-card\" href=\"#\"><span class=\"ds-card-ar\" lang=\"ar\">[Arabic topic title]</span><span class=\"ds-card-title\">[Topic title]</span><span class=\"ds-count\">[n] verses</span></a>",
+      "css": ".ds-card { display: flex; flex-direction: column; gap: 0.375rem; width: 16rem; padding: 1.25rem; background: #ffffff; border: 1px solid #e6e8eb; border-radius: 16px; box-shadow: 0 1px 2px rgba(31,33,37,0.04), 0 2px 8px rgba(31,33,37,0.04); text-decoration: none; color: #1f2125; font-family: 'Noto Sans Variable', 'Noto Sans', system-ui, sans-serif; transition: border-color 0.18s ease, box-shadow 0.25s cubic-bezier(0.16,1,0.3,1), transform 0.25s cubic-bezier(0.16,1,0.3,1); } .ds-card:hover { border-color: color-mix(in srgb, #2ca4ab 45%, #e6e8eb); box-shadow: 0 2px 4px rgba(31,33,37,0.04), 0 10px 24px rgba(31,33,37,0.08); transform: translateY(-1px); } .ds-card:focus-visible { outline: 2px solid #2ca4ab; outline-offset: 2px; } .ds-card-ar { font-family: 'Noto Naskh Arabic', serif; font-size: 1.3rem; font-weight: 600; line-height: 1.6; direction: rtl; text-align: start; } .ds-card-title { font-weight: 500; } .ds-count { align-self: flex-start; margin-top: 0.5rem; display: inline-flex; font-size: 0.78rem; font-weight: 600; line-height: 1.4; color: #17787e; background: #e8f5f6; padding: 0.2rem 0.65rem; border-radius: 999px; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Chapter Tile Card",
+      "kind": "custom",
+      "refersTo": "num-tile",
+      "description": "Chapter entry: teal-mist number tile beside title, preview and topic count.",
+      "html": "<a class=\"ds-chapter\" href=\"#\"><span class=\"ds-num\">7</span><span class=\"ds-chapter-body\"><span class=\"ds-chapter-title\">Chapter title pending</span><span class=\"ds-chapter-meta\">[n] topics</span></span></a>",
+      "css": ".ds-chapter { display: flex; gap: 0.875rem; align-items: flex-start; width: 18rem; padding: 1rem; background: #ffffff; border: 1px solid #e6e8eb; border-radius: 16px; box-shadow: 0 1px 2px rgba(31,33,37,0.04), 0 2px 8px rgba(31,33,37,0.04); text-decoration: none; font-family: 'Noto Sans Variable', 'Noto Sans', system-ui, sans-serif; transition: border-color 0.18s ease, box-shadow 0.25s cubic-bezier(0.16,1,0.3,1), transform 0.25s cubic-bezier(0.16,1,0.3,1); } .ds-chapter:hover { border-color: color-mix(in srgb, #2ca4ab 45%, #e6e8eb); box-shadow: 0 2px 4px rgba(31,33,37,0.04), 0 10px 24px rgba(31,33,37,0.08); transform: translateY(-1px); } .ds-num { display: inline-grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: 10px; background: #e8f5f6; color: #17787e; font-weight: 700; font-size: 0.9rem; font-variant-numeric: tabular-nums; line-height: 1; } .ds-chapter-body { display: flex; flex-direction: column; } .ds-chapter-title { font-weight: 600; color: #8a5a00; } .ds-chapter-meta { font-size: 0.75rem; color: #5e636b; margin-top: 0.25rem; }"
+    },
+    {
+      "name": "Verse Card",
+      "kind": "custom",
+      "refersTo": "card",
+      "description": "Signature unit: reference pill, Quran text in Naskh, translation, outline actions.",
+      "html": "<article class=\"ds-verse\"><header><a class=\"ds-ref\" href=\"#\"><span dir=\"ltr\">2:153</span></a><span class=\"ds-surah\"><span lang=\"ar\" dir=\"rtl\">البقرة</span> · Al-Baqarah</span></header><p class=\"ds-quran\" lang=\"ar\">[Quranic Arabic, copied verbatim from source]</p><p class=\"ds-tr\">[Translation, as sourced]</p><footer><button class=\"ds-act\">Copy</button><button class=\"ds-act\">Share</button><button class=\"ds-act\">Save</button></footer></article>",
+      "css": ".ds-verse { max-width: 40rem; padding: 1.75rem; background: #ffffff; border: 1px solid #e6e8eb; border-radius: 16px; box-shadow: 0 1px 2px rgba(31,33,37,0.04), 0 2px 8px rgba(31,33,37,0.04); font-family: 'Noto Sans Variable', 'Noto Sans', system-ui, sans-serif; color: #1f2125; } .ds-verse header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; font-size: 0.875rem; } .ds-ref { display: inline-flex; font-weight: 600; font-size: 0.85rem; font-variant-numeric: tabular-nums; color: #17787e; background: #e8f5f6; padding: 0.2rem 0.7rem; border-radius: 999px; text-decoration: none; } .ds-ref:hover { background: color-mix(in srgb, #2ca4ab 22%, #e8f5f6); } .ds-surah { color: #5e636b; } .ds-surah [lang='ar'] { font-family: 'Noto Naskh Arabic', serif; } .ds-quran { font-family: 'Noto Naskh Arabic', serif; font-size: 1.75rem; line-height: 2.25; direction: rtl; text-align: right; word-spacing: 0.06em; margin: 0; } .ds-tr { margin-top: 1rem; font-size: 1.02rem; line-height: 1.625; color: rgba(31,33,37,0.9); } .ds-verse footer { display: flex; gap: 0.5rem; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #e6e8eb; } .ds-act { font: inherit; font-size: 0.85rem; font-weight: 500; color: #1f2125; padding: 0.35rem 0.85rem; border-radius: 999px; border: 1px solid #e6e8eb; background: #ffffff; cursor: pointer; transition: border-color 0.15s ease, background-color 0.15s ease; } .ds-act:hover { border-color: #d5d9de; background: #f6f7f8; }"
+    },
+    {
+      "name": "Row Link",
+      "kind": "nav",
+      "refersTo": "row-link",
+      "description": "Sibling-topic and menu rows; current row in Teal Mist.",
+      "html": "<ol class=\"ds-rows\"><li><a class=\"ds-row\" href=\"#\"><span>[Sibling topic]</span><span class=\"ds-n\">12</span></a></li><li><a class=\"ds-row\" href=\"#\" aria-current=\"page\"><span>[Current topic]</span><span class=\"ds-n\">9</span></a></li></ol>",
+      "css": ".ds-rows { list-style: none; margin: 0; padding: 0.5rem; width: 18rem; display: flex; flex-direction: column; gap: 0.125rem; font-family: 'Noto Sans Variable', 'Noto Sans', system-ui, sans-serif; } .ds-row { display: flex; justify-content: space-between; align-items: center; gap: 0.9rem; padding: 0.5rem; border-radius: 12px; font-size: 0.875rem; color: #1f2125; text-decoration: none; transition: background-color 0.15s ease; } .ds-row:hover { background: #f6f7f8; } .ds-row[aria-current='page'] { background: #e8f5f6; color: #17787e; font-weight: 600; } .ds-n { font-size: 0.75rem; color: #5e636b; font-variant-numeric: tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Clear Index",
+    "overview": "This is the category standard played straight: a clean, modern Quran web app held to the craft of Quran.com, not a catalog world and not a reinterpretation. The owner chose the canon on purpose. Its job is to get a person from a word to the verses that speak about it in as few steps as possible, so search is the front door and every other surface is a well-lit index of the scholar's hierarchy (chapters, categories, topics, verses). The interface recedes; the Quranic Arabic leads.\n\nThe world is white ground with cool grey hairlines, near-black ink, and a single teal voice used for actions, links, selection and counts. Depth is soft and quiet: bordered cards with a faint diffuse shadow that lifts one pixel on hover. Everything interactive outside cards is a pill (search, buttons, navigation, language switch, counts, verse references). Numbered tiles carry position in the hierarchy. Dark mode is a deep neutral charcoal with a brighter teal, never green.\n\nThree scripts are first-class: Latin UI in Noto Sans, Arabic in Noto Naskh Arabic (Quran text) and Noto Sans Arabic (Arabic UI), Urdu in Noto Nastaliq Urdu. Each script gets its own line-height and alignment rather than inheriting Latin metrics, and RTL is a full mirror, including directional icons. The confirmed visual rejection is the incumbent dark-green-and-gold \"Islamic\" look.",
+    "keyCharacteristics": [
+      "One teal accent on white; tint for selected and hover, filled teal only for the primary action and the current language.",
+      "Pill geometry for every control; 16px cards; 10px number tiles.",
+      "Soft, diffuse elevation that responds to hover; flat sunken panels for secondary blocks.",
+      "Quran text in Naskh at 1.75rem, line-height 2.25, never restyled beyond size.",
+      "Script-aware metrics for Urdu Nastaliq and Arabic, full RTL mirroring."
+    ],
+    "rules": [
+      { "name": "The One Teal Rule", "body": "Teal is the only interactive hue. Filled teal appears on at most the primary action and the current-language pill in any viewport; everything else that is selected uses Teal Mist with teal text.", "section": "colors" },
+      { "name": "The Two Teals Rule", "body": "Text and fills use Deep Reading Teal; rings, highlights and borders use Bright Lagoon Teal. Never set text in the bright teal on white.", "section": "colors" },
+      { "name": "The Missing Is Ochre Rule", "body": "Missing source data is shown, never hidden or invented, and it is always marked in Ochre Notice so a reader can tell absence from content.", "section": "colors" },
+      { "name": "The Untouched Text Rule", "body": "Quranic Arabic is rendered exactly as sourced, as plain text, in Naskh. Typography may change its size and line-height; nothing may alter its characters, weight or shaping.", "section": "typography" },
+      { "name": "The Script Metrics Rule", "body": "Each script sets its own line-height (Latin 1.6, Arabic UI 1.9, Urdu 2.1, Quran 2.25). Nastaliq sits low in its tall line box, so inline icons inside Urdu buttons drop 0.3em to its visual centre, and Urdu pills and fields get extra height rather than clipped descenders.", "section": "typography" },
+      { "name": "The Weight Carries Rank Rule", "body": "Hierarchy comes from weight and size in one family. No second display face, no uppercase labels, no eyebrow text above headings.", "section": "typography" },
+      { "name": "The Front Door Rule", "body": "Search is reachable from every page in one step: the large pill on home, the compact field in the header from 768px, an icon button to the search page on phones.", "section": "layout" },
+      { "name": "The Soft Lift Rule", "body": "Shadows are diffuse and low-opacity, never hard or offset. Elevation is a response: a card deepens only when it is a link and is hovered.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do keep teal the only interactive hue: Deep Reading Teal (#17787e) for text and fills, Bright Lagoon Teal (#2ca4ab) for rings and highlights only.",
+      "Do use pills (999px) for every control and 16px corners for every card.",
+      "Do render Quranic Arabic in Noto Naskh Arabic at the reader's chosen size, line-height 2.25, right-aligned and isolated.",
+      "Do give Urdu its Nastaliq face and taller metrics (line-height 2.1, taller fields and pills, icons dropped 0.3em).",
+      "Do mirror layout and directional icons in RTL and keep verse references LTR.",
+      "Do mark missing data in Ochre Notice instead of hiding or filling it.",
+      "Do keep dark mode a neutral charcoal (#121417) with brighter teal."
+    ],
+    "donts": [
+      "Don't use the dark-green-and-gold \"Islamic\" palette, or any green ground in dark mode.",
+      "Don't set text in the bright teal, or fill more than the primary action and current language with solid teal.",
+      "Don't use hard or offset shadows; elevation stays soft and diffuse.",
+      "Don't add uppercase eyebrow labels, kickers or a second display typeface.",
+      "Don't apply letter-spacing to Arabic or Urdu text, or style, bold or reshape the Quranic text.",
+      "Don't use icon fonts or emoji as icons; icons are inline single-stroke SVG."
+    ]
+  }
+}

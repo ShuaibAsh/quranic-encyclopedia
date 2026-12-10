@@ -68,7 +68,7 @@ test('8. verse page lists every linked topic', async ({ page }) => {
 
 test('9. bookmark a topic and find it on the bookmarks page', async ({ page }) => {
   await page.goto(TOPIC);
-  const btn = page.locator('.qe-bookmark');
+  const btn = page.locator('.qe-bookmark-page');
   await btn.click();
   await expect(btn).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/ur/bookmarks/');

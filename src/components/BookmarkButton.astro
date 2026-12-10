@@ -7,14 +7,14 @@ import type { Locale } from '../i18n/config';
 import { useT } from '../i18n/ui';
 import type { Localised } from '../schemas/processed';
 
-interface Props { locale: Locale; kind: 'topic' | 'verse'; id: string; path: string; titles: Localised }
-const { locale, kind, id, path, titles } = Astro.props;
+interface Props { locale: Locale; kind: 'topic' | 'verse'; id: string; path: string; titles: Localised; class?: string }
+const { locale, kind, id, path, titles, class: cls } = Astro.props;
 const { t } = useT(locale);
 const record = JSON.stringify({ kind, id, path, titles });
 ---
 <button
   type="button"
-  class="btn-ghost qe-bookmark"
+  class:list={['btn-outline qe-bookmark', cls]}
   aria-pressed="false"
   data-bookmark={record}
   data-label-add={t('bookmarks.add')}
@@ -38,7 +38,7 @@ const record = JSON.stringify({ kind, id, path, titles });
       btn.setAttribute('aria-pressed', String(on));
       btn.querySelector('span')!.textContent = on ? btn.dataset.labelRemove! : btn.dataset.labelAdd!;
       btn.querySelector('path')!.setAttribute('fill', on ? 'currentColor' : 'none');
-      btn.classList.toggle('text-primary-2', on);
+      btn.classList.toggle('is-on', on);
     };
     btn.addEventListener('click', () => {
       const list = read();
