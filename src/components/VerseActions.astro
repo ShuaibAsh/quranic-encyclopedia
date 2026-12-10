@@ -1,0 +1,30 @@
+---
+/** Client behaviour for copy / share buttons (progressive enhancement, ~1 KB). */
+---
+<script>
+  document.addEventListener('click', async (e) => {
+    const target = e.target as HTMLElement;
+    const copyBtn = target.closest<HTMLButtonElement>('[data-copy]');
+    if (copyBtn) {
+      try {
+        await navigator.clipboard.writeText(copyBtn.dataset.copy!);
+        const label = copyBtn.querySelector('span');
+        if (label) {
+          const old = label.textContent;
+          label.textContent = copyBtn.dataset.copiedLabel ?? '✓';
+          setTimeout(() => (label.textContent = old), 1500);
+        }
+      } catch {}
+      return;
+    }
+    const shareBtn = target.closest<HTMLButtonElement>('[data-share]');
+    if (shareBtn) {
+      const link = new URL(shareBtn.dataset.share!, location.origin).href;
+      if (navigator.share) {
+        try { await navigator.share({ title: shareBtn.dataset.shareTitle, url: link }); } catch {}
+      } else {
+        window.open(`https://wa.me/?text=${encodeURIComponent(link)}`, '_blank', 'noopener');
+      }
+    }
+  });
+</script>

@@ -1,0 +1,110 @@
+import { expect, test } from '@playwright/test';
+
+const TOPIC = '/en/topics/1015-prophet-ibrahims-abrahams-call-to-perform-the-hajj/';
+
+test('1. home → chapter → category → topic (en)', async ({ page }) => {
+  await page.goto('/en/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Discover the Qur’an by Topic');
+  await page.locator('a[href^="/en/chapters/1"]').first().click();
+  await expect(page).toHaveURL(/\/en\/chapters\/1\/$/);
+  await page.locator('main details summary').first().click();
+  await page.locator('details[open] a[href^="/en/categories/"]').first().click();
+  await expect(page).toHaveURL(/\/en\/categories\//);
+  await page.locator('ol a[href^="/en/topics/"]').first().click();
+  await expect(page).toHaveURL(/\/en\/topics\//);
+  await expect(page.locator('.verse').first()).toBeVisible();
+});
+
+test('2–3. language switch keeps the same topic (ur, ar)', async ({ page }) => {
+  await page.goto(TOPIC);
+  await page.getByRole('navigation', { name: 'Language' }).getByText('اردو').click();
+  await expect(page).toHaveURL(TOPIC.replace('/en/', '/ur/'));
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('حضرت ابراہیم');
+  await page.locator('a[hreflang="ar"]').click();
+  await expect(page).toHaveURL(TOPIC.replace('/en/', '/ar/'));
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('نداء إبراهيم');
+});
+
+for (const [locale, query, expected] of [
+  ['en', 'God’s mercy', 'God’s mercy'],
+  ['ur', 'صبر', 'صبر'],
+  ['ar', 'الصبر', 'الصبر'],
+] as const) {
+  test(`4–6. title search (${locale}: ${query})`, async ({ page }) => {
+    await page.goto(`/${locale}/search/`);
+    await page.getByRole('combobox').fill(query);
+    await expect(page.getByRole('option').first()).toContainText(expected);
+  });
+}
+
+test('7. verse reference search opens the verse', async ({ page }) => {
+  await page.goto('/en/');
+  const box = page.getByRole('combobox');
+  await box.fill('2:153');
+  await expect(page.getByRole('option').first()).toContainText('2:153');
+  await box.press('Enter');
+  await expect(page).toHaveURL('/en/verses/2/153/');
+});
+
+test('7b. valid but non-indexed verse is reported transparently', async ({ page }) => {
+  await page.goto('/en/search/');
+  await page.getByRole('combobox').fill('106:1');
+  await expect(page.locator('.qe-results')).toContainText('not indexed in the available encyclopedia data');
+});
+
+test('7c. full-text verse search ignores Arabic diacritics', async ({ page }) => {
+  await page.goto('/ar/search/');
+  await page.getByRole('combobox').fill('استعينوا بالصبر');
+  await expect(page.locator('.qe-results')).toContainText('2:153');
+});
+
+test('8. verse page lists every linked topic', async ({ page }) => {
+  await page.goto('/en/verses/2/153/');
+  const items = page.locator('section[aria-labelledby="linked"] li');
+  expect(await items.count()).toBeGreaterThan(1);
+});
+
+test('9. bookmark a topic and find it on the bookmarks page', async ({ page }) => {
+  await page.goto(TOPIC);
+  const btn = page.locator('.qe-bookmark');
+  await btn.click();
+  await expect(btn).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/ur/bookmarks/');
+  await expect(page.locator('#bm-list')).toContainText('حضرت ابراہیم');
+});
+
+test('10. copy a verse with its translation and reference', async ({ page }) => {
+  await page.goto(TOPIC);
+  const arabic = (await page.locator('.verse .quran').first().textContent())!;
+  await page.locator('[data-copy]').first().click();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text.startsWith(arabic)).toBe(true);
+  expect(text).toContain('22:26');
+});
+
+test('11. mobile navigation menu @mobile', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'mobile only');
+  await page.goto('/en/');
+  await page.getByLabel('Menu').first().click();
+  await page.getByRole('navigation', { name: 'Menu' }).getByText('Browse').click();
+  await expect(page).toHaveURL('/en/chapters/');
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  expect(overflow).toBe(false);
+});
+
+test('12. dark mode toggle persists', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/en/');
+  await page.getByRole('button', { name: 'Toggle dark mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('SEO: hreflang alternates and noindex while unpublished', async ({ page }) => {
+  await page.goto(TOPIC);
+  await expect(page.locator('link[rel="alternate"][hreflang]')).toHaveCount(4);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+});

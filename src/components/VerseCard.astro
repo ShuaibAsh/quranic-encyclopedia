@@ -1,0 +1,54 @@
+---
+/**
+ * One Quranic verse: reference, original Arabic (untouched), translation of the
+ * current locale, actions. The Arabic text is rendered as plain text — never as HTML.
+ */
+import type { Locale } from '../i18n/config';
+import { LOCALES } from '../i18n/config';
+import { useT } from '../i18n/ui';
+import { surahByNumber, url, verseByKey } from '../lib/data';
+
+interface Props { locale: Locale; verseKey: string; currentTopicId?: number; index?: number }
+const { locale, verseKey, currentTopicId, index } = Astro.props;
+const { t, n } = useT(locale);
+const v = verseByKey.get(verseKey)!;
+const surah = surahByNumber.get(v.surah)!;
+const trLang = LOCALES[locale].translation;
+const tr = trLang ? v.translations[trLang] : null;
+const others = v.topicIds.filter((id) => id !== currentTopicId).length;
+const refLabel = `${v.surah}:${v.ayah}`;
+const copyText = [v.arabic, tr, `— ${locale === 'en' ? 'Qur’an' : 'القرآن'} ${refLabel} (${locale === 'en' ? surah.nameEn : surah.nameAr})`].filter(Boolean).join('\n\n');
+---
+<article class="verse py-8" id={index !== undefined ? `v-${index + 1}` : undefined} data-verse={verseKey}>
+  <header class="flex items-center gap-3 mb-4 text-sm">
+    <a href={url.verse(locale, verseKey)} class="no-underline inline-flex items-center gap-2 text-primary-2 font-medium">
+      <span class="tabular-nums" dir="ltr">{refLabel}</span>
+    </a>
+    <span class="text-muted">
+      <span class="t-ar">{surah.nameAr}</span>
+      {locale === 'en' && <span class="ms-1">· {surah.nameEn}</span>}
+    </span>
+  </header>
+
+  {v.arabic
+    ? <p class="quran text-ink" lang="ar">{v.arabic}</p>
+    : <p class="text-sm text-accent-text italic">{t('verse.arabicMissing')}</p>}
+
+  {trLang && (tr
+    ? <p class:list={['translation mt-4 text-[1.05rem] text-ink/90', trLang === 'ur' && 'text-[1.1rem]']} lang={trLang}>{tr}</p>
+    : <p class="translation mt-4 text-sm text-muted italic">{t('verse.translationMissing')}</p>)}
+
+  <footer class="mt-4 flex flex-wrap items-center gap-1 -ms-2">
+    <button type="button" class="btn-ghost" data-copy={copyText} data-copied-label={t('verse.copied')}>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg>
+      <span>{t('verse.copy')}</span>
+    </button>
+    <button type="button" class="btn-ghost" data-share={url.verse(locale, verseKey)} data-share-title={refLabel}>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"></path></svg>
+      <span>{t('verse.share')}</span>
+    </button>
+    {currentTopicId !== undefined && others > 0 && (
+      <a class="btn-ghost no-underline" href={url.verse(locale, verseKey)}>{n('verse.alsoIn', others)}</a>
+    )}
+  </footer>
+</article>

@@ -1,0 +1,52 @@
+---
+import Base from '../../../layouts/Base.astro';
+import Breadcrumbs from '../../../components/Breadcrumbs.astro';
+import { LOCALE_CODES, type Locale } from '../../../i18n/config';
+import { useT } from '../../../i18n/ui';
+import { categoryById, chapterTitle, chapters, displayTitle, topicById, url } from '../../../lib/data';
+
+export function getStaticPaths() {
+  return LOCALE_CODES.map((locale) => ({ params: { locale } }));
+}
+const locale = Astro.params.locale as Locale;
+const { t, n } = useT(locale);
+---
+<Base locale={locale} path="chapters/" title={t('nav.browse')}>
+  <div class="container-x pt-10 max-w-4xl">
+    <Breadcrumbs items={[{ label: t('nav.home'), href: url.home(locale) }, { label: t('nav.browse') }]} />
+    <h1 class="h-display text-4xl text-primary mt-6">{t('home.explore')}</h1>
+    <p class="text-muted mt-3">{t('home.exploreIntro')}</p>
+
+    <div class="mt-10 border-t border-line">
+      {chapters.map((c) => {
+        const title = chapterTitle(c, locale);
+        const children = c.categoryIds.length
+          ? c.categoryIds.map((id) => { const g = categoryById.get(id)!; return { href: url.category(locale, g), t: displayTitle(g.title, locale), count: g.topicIds.length }; })
+          : c.directTopicIds.map((id) => { const tp = topicById.get(id)!; return { href: url.topic(locale, tp), t: displayTitle(tp.title, locale), count: tp.verses.length }; });
+        return (
+          <details class="border-b border-line group">
+            <summary class="flex items-center gap-4 py-5">
+              <span class="h-display text-xl text-accent-text w-8 tabular-nums shrink-0" style="font-family:var(--f-serif)">{String(c.id).padStart(2, '0')}</span>
+              <span class="flex-1 min-w-0">
+                <span class="block font-medium">{title.text}</span>
+                <span class="block text-sm text-muted line-clamp-1">{children.slice(0, 3).map((x) => x.t.text).join(' · ')}</span>
+              </span>
+              <span class="text-xs text-muted hidden sm:block whitespace-nowrap">
+                {c.categoryIds.length > 0 && <>{n('count.categories', c.categoryIds.length)} · </>}{n('count.topics', c.topicCount)}
+              </span>
+              <svg class="chev transition-transform text-muted shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
+            </summary>
+            <div class="pb-6 ps-12">
+              <a href={url.chapter(locale, c)} class="text-sm text-primary-2 font-medium">{title.text} <span class="flip-rtl inline-block" aria-hidden="true">→</span></a>
+              <ul class="mt-3 grid sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">
+                {children.map((x) => (
+                  <li class="flex justify-between gap-3"><a href={x.href} lang={x.t.fallback ? x.t.lang : undefined}>{x.t.text}</a><span class="text-muted tabular-nums">{x.count}</span></li>
+                ))}
+              </ul>
+            </div>
+          </details>
+        );
+      })}
+    </div>
+  </div>
+</Base>

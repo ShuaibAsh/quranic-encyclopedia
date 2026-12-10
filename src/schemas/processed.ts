@@ -1,0 +1,100 @@
+/**
+ * Normalised, language-independent data model consumed by the website.
+ * Hierarchy: Encyclopedia → Chapters → (Categories) → Topics → Verse references.
+ */
+import { z } from 'zod';
+
+/** Content languages present in the source (not the same thing as UI locales). */
+export const ContentLangSchema = z.enum(['ar', 'en', 'ur']);
+export type ContentLang = z.infer<typeof ContentLangSchema>;
+
+/** Localised string. A missing language is simply absent (never invented). */
+export const LocalisedSchema = z.object({
+  ar: z.string().min(1).optional(),
+  en: z.string().min(1).optional(),
+  ur: z.string().min(1).optional(),
+});
+export type Localised = z.infer<typeof LocalisedSchema>;
+
+/** Verse key, e.g. "2:153". */
+export const VerseKeySchema = z.string().regex(/^\d{1,3}:\d{1,3}$/);
+
+export const ChapterSchema = z.object({
+  id: z.number().int().positive(), // source chapter number (from file name)
+  order: z.number().int(),
+  /** Titles are NOT present in the source archive. Filled only from config/chapter-titles.json when verified. */
+  title: LocalisedSchema,
+  titleVerified: z.boolean(),
+  categoryIds: z.array(z.number().int()),
+  directTopicIds: z.array(z.number().int()),
+  topicCount: z.number().int(),
+  slug: z.string(),
+});
+
+export const CategorySchema = z.object({
+  id: z.number().int().positive(),
+  chapterId: z.number().int(),
+  order: z.number().int(),
+  title: LocalisedSchema,
+  topicIds: z.array(z.number().int()),
+  slug: z.string(),
+});
+
+export const TopicSchema = z.object({
+  id: z.number().int().positive(),
+  chapterId: z.number().int(),
+  categoryId: z.number().int().nullable(),
+  order: z.number().int(), // global order across the encyclopedia (source order)
+  title: LocalisedSchema,
+  /** Ordered verse keys, exactly as in the source (duplicates preserved). */
+  verses: z.array(VerseKeySchema),
+  slug: z.string(),
+});
+
+export const VerseSchema = z.object({
+  key: VerseKeySchema,
+  surah: z.number().int().min(1).max(114),
+  ayah: z.number().int().min(1),
+  /** Original Arabic text exactly as in the source; null when missing in the source. */
+  arabic: z.string().nullable(),
+  translations: z.object({
+    en: z.string().nullable(),
+    ur: z.string().nullable(),
+  }),
+  /** Topic IDs referencing this verse (reverse index), in encyclopedia order, unique. */
+  topicIds: z.array(z.number().int()),
+});
+
+export const SurahSchema = z.object({
+  number: z.number().int().min(1).max(114),
+  nameAr: z.string(),
+  nameEn: z.string(),
+  ayahCount: z.number().int(),
+});
+
+export const DatasetSchema = z.object({
+  meta: z.object({
+    generatedFrom: z.string(),
+    sourceSha256: z.string(),
+    sourceFileCount: z.number().int(),
+    counts: z.object({
+      chapters: z.number().int(),
+      categories: z.number().int(),
+      topics: z.number().int(),
+      associations: z.number().int(),
+      verses: z.number().int(),
+      surahs: z.number().int(),
+    }),
+  }),
+  chapters: z.array(ChapterSchema),
+  categories: z.array(CategorySchema),
+  topics: z.array(TopicSchema),
+  surahs: z.array(SurahSchema),
+});
+
+export type Chapter = z.infer<typeof ChapterSchema>;
+export type Category = z.infer<typeof CategorySchema>;
+export type Topic = z.infer<typeof TopicSchema>;
+export type Verse = z.infer<typeof VerseSchema>;
+export type Surah = z.infer<typeof SurahSchema>;
+export type Dataset = z.infer<typeof DatasetSchema>;

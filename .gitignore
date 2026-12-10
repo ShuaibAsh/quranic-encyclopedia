@@ -1,0 +1,15 @@
+# Dependencies & build output
+node_modules/
+dist/
+.astro/
+
+# Unpublished source material — keep out of any repository until publication rights are confirmed
+data/raw/
+data/processed/
+
+# Local
+.DS_Store
+.env
+.env.*
+test-results/
+playwright-report/

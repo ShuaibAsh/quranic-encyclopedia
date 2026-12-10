@@ -1,0 +1,17 @@
+---
+import Base from '../../layouts/Base.astro';
+import SearchBox from '../../components/SearchBox.astro';
+import { LOCALE_CODES, type Locale } from '../../i18n/config';
+import { useT } from '../../i18n/ui';
+export function getStaticPaths() {
+  return LOCALE_CODES.map((locale) => ({ params: { locale } }));
+}
+const locale = Astro.params.locale as Locale;
+const { t } = useT(locale);
+---
+<Base locale={locale} path="search/" title={t('nav.search')}>
+  <div class="container-x pt-14 max-w-3xl min-h-[60vh]">
+    <h1 class="h-display text-4xl text-primary mb-8">{t('search.label')}</h1>
+    <SearchBox locale={locale} autofocus verseLimit={20} />
+  </div>
+</Base>

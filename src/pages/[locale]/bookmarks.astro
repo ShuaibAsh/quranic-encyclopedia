@@ -1,0 +1,64 @@
+---
+import Base from '../../layouts/Base.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import { LOCALES, LOCALE_CODES, type Locale } from '../../i18n/config';
+import { useT } from '../../i18n/ui';
+import { url } from '../../lib/data';
+
+export function getStaticPaths() {
+  return LOCALE_CODES.map((locale) => ({ params: { locale } }));
+}
+const locale = Astro.params.locale as Locale;
+const { t } = useT(locale);
+const labels = { topic: t('topic.label'), verse: t('nav.verses'), remove: t('bookmarks.clear') };
+---
+<Base locale={locale} path="bookmarks/" title={t('bookmarks.title')}>
+  <div class="container-x pt-10 max-w-3xl min-h-[50vh]">
+    <Breadcrumbs items={[{ label: t('nav.home'), href: url.home(locale) }, { label: t('bookmarks.title') }]} />
+    <h1 class="h-display text-4xl text-primary mt-8">{t('bookmarks.title')}</h1>
+    <p id="bm-empty" class="mt-6 text-muted" hidden>{t('bookmarks.empty')}</p>
+    <ol id="bm-list" class="index-list mt-8 border-y border-line empty:border-0" data-locale={locale} data-title-lang={LOCALES[locale].titleLangs[0]} data-labels={JSON.stringify(labels)}></ol>
+    <noscript><p class="mt-6 text-muted">{t('bookmarks.empty')}</p></noscript>
+  </div>
+</Base>
+
+<script>
+  const KEY = 'qe-bookmarks';
+  const list = document.getElementById('bm-list')!;
+  const empty = document.getElementById('bm-empty')!;
+  const locale = list.dataset.locale!;
+  const lang = list.dataset.titleLang!;
+  const L = JSON.parse(list.dataset.labels!);
+  type Rec = { kind: 'topic' | 'verse'; id: string; path: string; titles: Record<string, string> };
+  const read = (): Rec[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
+
+  function render() {
+    const items = read();
+    list.replaceChildren();
+    empty.hidden = items.length > 0;
+    for (const r of items) {
+      const li = document.createElement('li');
+      li.className = 'flex items-center gap-3 py-3.5';
+      const chip = document.createElement('span');
+      chip.className = 'chip shrink-0';
+      chip.textContent = r.kind === 'topic' ? L.topic : L.verse;
+      const a = document.createElement('a');
+      a.href = `/${locale}/${r.path}`;
+      a.className = 'flex-1 min-w-0';
+      const title = r.titles[lang] ?? r.titles.en ?? r.titles.ur ?? r.titles.ar ?? r.id;
+      a.textContent = title;
+      if (!r.titles[lang]) a.lang = r.titles.en ? 'en' : r.titles.ur ? 'ur' : 'ar';
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn-ghost';
+      del.textContent = L.remove;
+      del.addEventListener('click', () => {
+        localStorage.setItem(KEY, JSON.stringify(read().filter((x) => !(x.kind === r.kind && x.id === r.id))));
+        render();
+      });
+      li.append(chip, a, del);
+      list.append(li);
+    }
+  }
+  render();
+</script>

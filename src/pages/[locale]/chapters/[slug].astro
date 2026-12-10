@@ -1,0 +1,81 @@
+---
+import Base from '../../../layouts/Base.astro';
+import Breadcrumbs from '../../../components/Breadcrumbs.astro';
+import PrevNext from '../../../components/PrevNext.astro';
+import { LOCALE_CODES, type Locale } from '../../../i18n/config';
+import { useT } from '../../../i18n/ui';
+import { categoryById, chapterTitle, chapters, displayTitle, siblings, topicById, url } from '../../../lib/data';
+import { idSlug } from '../../../lib/text';
+import type { Chapter } from '../../../schemas/processed';
+
+export function getStaticPaths() {
+  return LOCALE_CODES.flatMap((locale) => chapters.map((chapter) => ({ params: { locale, slug: idSlug(chapter.id, chapter.slug) }, props: { chapter } })));
+}
+const locale = Astro.params.locale as Locale;
+const { chapter } = Astro.props as { chapter: Chapter };
+const { t, n } = useT(locale);
+const title = chapterTitle(chapter, locale);
+const { prev, next } = siblings(chapters, chapter);
+const cats = chapter.categoryIds.map((id) => categoryById.get(id)!);
+const direct = chapter.directTopicIds.map((id) => topicById.get(id)!);
+const path = `chapters/${idSlug(chapter.id, chapter.slug)}/`;
+---
+<Base locale={locale} path={path} title={title.text} description={cats.slice(0, 4).map((g) => displayTitle(g.title, locale).text).join(' · ') || undefined}>
+  <div class="container-x pt-10 max-w-4xl">
+    <Breadcrumbs items={[{ label: t('nav.home'), href: url.home(locale) }, { label: t('nav.browse'), href: url.chapters(locale) }, { label: title.text }]} />
+
+    <header class="mt-8">
+      <p class="eyebrow">{t('chapter.label')} {chapter.id}</p>
+      <h1 class="h-display text-4xl md:text-5xl text-primary mt-2">{title.text}</h1>
+      {title.pending && <p class="mt-3 text-sm text-accent-text">{t('chapter.titlePending')}</p>}
+      <p class="mt-4 text-muted">
+        {cats.length > 0 && <>{n('count.categories', cats.length)} · </>}{n('count.topics', chapter.topicCount)}
+      </p>
+    </header>
+
+    {cats.length > 0 && (
+      <ol class="mt-10 border-t border-line">
+        {cats.map((g, i) => {
+          const gt = displayTitle(g.title, locale);
+          return (
+            <li class="border-b border-line">
+              <details open={cats.length <= 3}>
+                <summary class="flex items-center gap-4 py-5">
+                  <span class="text-sm text-muted tabular-nums w-6 shrink-0">{i + 1}</span>
+                  <span class="flex-1 min-w-0 font-medium" lang={gt.fallback ? gt.lang : undefined}>{gt.text}</span>
+                  <span class="chip">{n('count.topics', g.topicIds.length)}</span>
+                  <svg class="chev transition-transform text-muted shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
+                </summary>
+                <div class="pb-6 ps-10">
+                  <a href={url.category(locale, g)} class="text-sm text-primary-2 font-medium">{t('category.label')} <span class="flip-rtl inline-block" aria-hidden="true">→</span></a>
+                  <ul class="mt-3 space-y-2 text-[0.95rem]">
+                    {g.topicIds.map((id) => { const tp = topicById.get(id)!; const tt = displayTitle(tp.title, locale); return (
+                      <li class="flex justify-between gap-4"><a href={url.topic(locale, tp)} lang={tt.fallback ? tt.lang : undefined}>{tt.text}</a><span class="text-muted text-sm tabular-nums shrink-0">{tp.verses.length}</span></li>
+                    ); })}
+                  </ul>
+                </div>
+              </details>
+            </li>
+          );
+        })}
+      </ol>
+    )}
+
+    {direct.length > 0 && (
+      <section class="mt-10">
+        <h2 class="eyebrow mb-3">{t('chapter.directTopics')}</h2>
+        <ol class="index-list border-y border-line">
+          {direct.map((tp) => { const tt = displayTitle(tp.title, locale); return (
+            <li><a href={url.topic(locale, tp)} class="flex justify-between gap-4 py-3.5 no-underline hover:text-primary-2"><span lang={tt.fallback ? tt.lang : undefined}>{tt.text}</span><span class="text-muted text-sm tabular-nums shrink-0">{n('count.verses', tp.verses.length)}</span></a></li>
+          ); })}
+        </ol>
+      </section>
+    )}
+
+    <PrevNext
+      locale={locale}
+      prev={prev && { href: url.chapter(locale, prev), label: chapterTitle(prev, locale).text }}
+      next={next && { href: url.chapter(locale, next), label: chapterTitle(next, locale).text }}
+    />
+  </div>
+</Base>

@@ -1,0 +1,168 @@
+---
+/**
+ * Client-side search over chapter / category / topic titles of the current locale
+ * (+ Arabic and English titles as secondary keys) and verse references (e.g. 2:153).
+ * The index (~/<locale>/search-index.json) is fetched lazily on first focus.
+ */
+import type { Locale } from '../i18n/config';
+import { useT } from '../i18n/ui';
+interface Props { locale: Locale; autofocus?: boolean; verseLimit?: number }
+const { locale, autofocus = false, verseLimit = 5 } = Astro.props;
+const { t } = useT(locale);
+const labels = {
+  noResults: t('search.noResults'),
+  notIndexed: t('search.verseNotIndexed'),
+  invalid: t('search.verseInvalid'),
+  openVerse: t('search.openVerse'),
+  loading: t('search.loading'),
+  titles: t('search.titles'),
+  inVerses: t('search.inVerses'),
+  types: { chapter: t('chapter.label'), category: t('category.label'), topic: t('topic.label'), verse: t('nav.verses') },
+};
+---
+<div class="qe-search relative" data-locale={locale} data-verse-limit={verseLimit} data-labels={JSON.stringify(labels)}>
+  <label class="sr-only" for={`q-${locale}`}>{t('search.label')}</label>
+  <div class="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 h-14 shadow-[0_1px_0_rgba(0,0,0,0.02)] focus-within:border-primary-2">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="text-muted shrink-0" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+    <input
+      id={`q-${locale}`}
+      type="search"
+      autocomplete="off"
+      spellcheck="false"
+      placeholder={t('search.placeholder')}
+      class="flex-1 min-w-0 bg-transparent outline-none text-base placeholder:text-muted"
+      role="combobox"
+      aria-expanded="false"
+      aria-controls={`r-${locale}`}
+      aria-autocomplete="list"
+      autofocus={autofocus}
+    />
+  </div>
+  <ul id={`r-${locale}`} role="listbox" class="qe-results hidden absolute inset-x-0 top-full mt-2 z-30 max-h-[60vh] overflow-auto rounded-xl border border-line bg-surface shadow-lg p-1"></ul>
+  <p class="qe-status sr-only" aria-live="polite"></p>
+</div>
+
+<script>
+  import { normalizeForSearch } from '../lib/normalize';
+  import { parseReferenceQuery, isValidVerse } from '../lib/quran';
+
+  type Entry = [type: 'c' | 'g' | 't', href: string, title: string, sub: string, keys: string, count: number];
+  type Index = { entries: Entry[]; verses: string[] };
+  const cache = new Map<string, Promise<Index>>();
+  const load = (locale: string) => {
+    if (!cache.has(locale)) cache.set(locale, fetch(`/${locale}/search-index.json`).then((r) => r.json()));
+    return cache.get(locale)!;
+  };
+
+  type PagefindResult = { data: () => Promise<{ url: string; meta: Record<string, string> }> };
+  type Pagefind = { search: (q: string) => Promise<{ results: PagefindResult[] }> };
+  let pagefind: Promise<Pagefind | null> | null = null;
+  const loadPagefind = () =>
+    (pagefind ??= import(/* @vite-ignore */ `${location.origin}/pagefind/pagefind.js`).then(
+      (m: Pagefind) => m,
+      () => null, // not built (dev mode) → titles-only search
+    ));
+
+  function escapeHtml(s: string) {
+    return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  }
+
+  for (const root of document.querySelectorAll<HTMLElement>('.qe-search')) {
+    const locale = root.dataset.locale!;
+    const verseLimit = Number(root.dataset.verseLimit);
+    let runId = 0;
+    const L = JSON.parse(root.dataset.labels!);
+    const input = root.querySelector('input')!;
+    const list = root.querySelector<HTMLUListElement>('.qe-results')!;
+    const status = root.querySelector<HTMLElement>('.qe-status')!;
+    let active = -1;
+    const typeLabel = { c: L.types.chapter, g: L.types.category, t: L.types.topic } as const;
+
+    const close = () => { list.classList.add('hidden'); input.setAttribute('aria-expanded', 'false'); active = -1; };
+    const render = (html: string) => { list.innerHTML = html; list.classList.remove('hidden'); input.setAttribute('aria-expanded', 'true'); active = -1; };
+    const option = (href: string, title: string, meta: string, kind: string, lang?: string) =>
+      `<li role="option"><a href="${href}" class="flex items-baseline gap-3 rounded-lg px-3 py-2.5 no-underline hover:bg-sunken aria-selected:bg-sunken">
+        <span class="chip shrink-0">${escapeHtml(kind)}</span>
+        <span class="min-w-0"><span class="block text-ink"${lang ? ` lang="${lang}"` : ''}>${title}</span>${meta ? `<span class="block text-xs text-muted line-clamp-2">${meta}</span>` : ''}</span></a></li>`;
+
+    const highlight = (text: string, terms: string[]) => {
+      // Highlight only for scripts where normalisation is near-identity (Latin); RTL text stays intact.
+      let out = escapeHtml(text);
+      for (const term of terms) {
+        if (!/^[a-z0-9]+$/.test(term) || term.length < 2) continue;
+        out = out.replace(new RegExp(`(${term})`, 'gi'), '<mark class="bg-accent/30 text-inherit rounded-sm">$1</mark>');
+      }
+      return out;
+    };
+
+    async function run() {
+      const q = input.value.trim();
+      if (!q) return close();
+      const ref = parseReferenceQuery(q);
+      const idx = await load(locale);
+      if (ref) {
+        const key = `${ref.surah}:${ref.ayah}`;
+        if (!isValidVerse(ref.surah, ref.ayah)) return render(`<li class="px-3 py-3 text-sm text-muted">${escapeHtml(L.invalid)}</li>`);
+        if (!idx.verses.includes(key)) return render(`<li class="px-3 py-3 text-sm text-muted">${escapeHtml(key)} — ${escapeHtml(L.notIndexed)}</li>`);
+        return render(option(`/${locale}/verses/${ref.surah}/${ref.ayah}/`, `<span dir="ltr">${key}</span>`, '', L.openVerse));
+      }
+      const nq = normalizeForSearch(q);
+      const terms = nq.split(' ').filter(Boolean);
+      if (!terms.length) return close();
+      const id = ++runId;
+      const scored: [number, Entry][] = [];
+      for (const e of idx.entries) {
+        const keys = e[4];
+        if (!terms.every((t) => keys.includes(t))) continue;
+        const ownTitle = normalizeForSearch(e[2]);
+        let score = 0;
+        if (ownTitle === nq) score += 100;
+        else if (ownTitle.startsWith(nq)) score += 60;
+        else if (ownTitle.includes(nq)) score += 40;
+        for (const t of terms) if (new RegExp(`(^| )${t}`).test(ownTitle)) score += 10;
+        score += e[0] === 'c' ? 6 : e[0] === 'g' ? 4 : 0;
+        score -= ownTitle.length / 40;
+        scored.push([score, e]);
+      }
+      scored.sort((a, b) => b[0] - a[0]);
+      const top = scored.slice(0, 30);
+      status.textContent = String(scored.length);
+      const group = (label: string) => `<li role="presentation" class="px-3 pt-3 pb-1 text-xs text-muted">${escapeHtml(label)}</li>`;
+      const titleHtml = top.length ? group(L.titles) + top.map(([, e]) => option(e[1], highlight(e[2], terms), escapeHtml(e[3]), typeLabel[e[0]])).join('') : '';
+      render(titleHtml || `<li class="px-3 py-3 text-sm text-muted">${escapeHtml(L.noResults)}</li>`);
+
+      // Full-text verse search (Pagefind), matched against the normalised index copy.
+      if (nq.length < 3) return;
+      const pf = await loadPagefind();
+      if (!pf || id !== runId) return;
+      const res = await pf.search(nq);
+      const data = await Promise.all(res.results.slice(0, verseLimit).map((r) => r.data()));
+      if (id !== runId || !data.length) return;
+      const verseHtml = group(`${L.inVerses} (${res.results.length})`) + data.map((d) =>
+        option(d.url, `<span dir="ltr">${escapeHtml(d.meta.title ?? '')}</span> <span class="text-muted">${escapeHtml(d.meta.surah ?? '')}</span>`,
+          escapeHtml(d.meta.snippet ?? ''), L.types.verse)).join('');
+      render(titleHtml + verseHtml);
+    }
+
+    let timer: number | undefined;
+    input.addEventListener('focus', () => load(locale));
+    input.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 120); });
+    input.addEventListener('keydown', (ev) => {
+      const items = [...list.querySelectorAll<HTMLAnchorElement>('a')];
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        if (!items.length) return;
+        ev.preventDefault();
+        active = (active + (ev.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+        items.forEach((a, i) => a.setAttribute('aria-selected', String(i === active)));
+        items[active]!.scrollIntoView({ block: 'nearest' });
+      } else if (ev.key === 'Enter') {
+        const target = items[active >= 0 ? active : 0];
+        if (target) { ev.preventDefault(); location.href = target.href; }
+      } else if (ev.key === 'Escape') close();
+    });
+    document.addEventListener('click', (ev) => { if (!root.contains(ev.target as Node)) close(); });
+    const initial = input.autofocus ? new URLSearchParams(location.search).get('q') : null;
+    if (initial) input.value = initial;
+    if (input.value) run();
+  }
+</script>

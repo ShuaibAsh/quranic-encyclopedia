@@ -1,0 +1,50 @@
+---
+/**
+ * Local bookmark toggle. Stores a locale-independent record in localStorage
+ * (`qe-bookmarks`) so the bookmarks page can list it in any language.
+ */
+import type { Locale } from '../i18n/config';
+import { useT } from '../i18n/ui';
+import type { Localised } from '../schemas/processed';
+
+interface Props { locale: Locale; kind: 'topic' | 'verse'; id: string; path: string; titles: Localised }
+const { locale, kind, id, path, titles } = Astro.props;
+const { t } = useT(locale);
+const record = JSON.stringify({ kind, id, path, titles });
+---
+<button
+  type="button"
+  class="btn-ghost qe-bookmark"
+  aria-pressed="false"
+  data-bookmark={record}
+  data-label-add={t('bookmarks.add')}
+  data-label-remove={t('bookmarks.remove')}
+>
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"></path></svg>
+  <span>{t('bookmarks.add')}</span>
+</button>
+
+<script>
+  const KEY = 'qe-bookmarks';
+  type Rec = { kind: string; id: string; path: string; titles: Record<string, string> };
+  const read = (): Rec[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
+  const write = (list: Rec[]) => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {} };
+
+  for (const btn of document.querySelectorAll<HTMLButtonElement>('.qe-bookmark')) {
+    const rec: Rec = JSON.parse(btn.dataset.bookmark!);
+    const sameAs = (r: Rec) => r.kind === rec.kind && r.id === rec.id;
+    const paint = () => {
+      const on = read().some(sameAs);
+      btn.setAttribute('aria-pressed', String(on));
+      btn.querySelector('span')!.textContent = on ? btn.dataset.labelRemove! : btn.dataset.labelAdd!;
+      btn.querySelector('path')!.setAttribute('fill', on ? 'currentColor' : 'none');
+      btn.classList.toggle('text-primary-2', on);
+    };
+    btn.addEventListener('click', () => {
+      const list = read();
+      write(list.some(sameAs) ? list.filter((r) => !sameAs(r)) : [{ ...rec, savedAt: Date.now() } as Rec, ...list]);
+      paint();
+    });
+    paint();
+  }
+</script>

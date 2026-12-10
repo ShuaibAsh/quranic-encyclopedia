@@ -1,0 +1,94 @@
+---
+import Base from '../../../../layouts/Base.astro';
+import Breadcrumbs from '../../../../components/Breadcrumbs.astro';
+import VerseActions from '../../../../components/VerseActions.astro';
+import { LOCALES, LOCALE_CODES, type Locale } from '../../../../i18n/config';
+import { useT } from '../../../../i18n/ui';
+import { site } from '../../../../config/site';
+import { categoryById, chapterById, chapterTitle, displayTitle, siblings, surahByNumber, topicById, url, verses } from '../../../../lib/data';
+import PrevNext from '../../../../components/PrevNext.astro';
+import BookmarkButton from '../../../../components/BookmarkButton.astro';
+import type { Verse } from '../../../../schemas/processed';
+import { normalizeForSearch } from '../../../../lib/normalize';
+
+export function getStaticPaths() {
+  return LOCALE_CODES.flatMap((locale) => verses.map((verse) => ({ params: { locale, surah: String(verse.surah), ayah: String(verse.ayah) }, props: { verse } })));
+}
+const locale = Astro.params.locale as Locale;
+const { verse } = Astro.props as { verse: Verse };
+const { t, n } = useT(locale);
+const surah = surahByNumber.get(verse.surah)!;
+const ref = verse.key;
+const own = LOCALES[locale].translation;
+const trOrder: ('en' | 'ur')[] = own === 'ur' ? ['ur', 'en'] : ['en', 'ur'];
+const { prev, next } = siblings(verses, verse);
+const linked = verse.topicIds.map((id) => {
+  const tp = topicById.get(id)!;
+  const ch = chapterById.get(tp.chapterId)!;
+  const cat = tp.categoryId ? categoryById.get(tp.categoryId)! : null;
+  return { tp, title: displayTitle(tp.title, locale), context: [chapterTitle(ch, locale).text, cat && displayTitle(cat.title, locale).text].filter(Boolean).join(' · ') };
+});
+const trLabel = (l: 'en' | 'ur') => site.translations[l].label;
+// Full-text index (Pagefind): a normalised copy used ONLY for matching; never displayed.
+const indexText = normalizeForSearch([verse.arabic, own ? verse.translations[own] : null].filter(Boolean).join(' '));
+const snippetSource = (own ? verse.translations[own] : verse.arabic) ?? '';
+const snippet = snippetSource.length > 220 ? snippetSource.slice(0, snippetSource.lastIndexOf(' ', 220)) + ' …' : snippetSource;
+const copyText = [verse.arabic, own ? verse.translations[own] : null, `— ${ref} (${locale === 'en' ? surah.nameEn : surah.nameAr})`].filter(Boolean).join('\n\n');
+---
+<Base locale={locale} path={`verses/${verse.surah}/${verse.ayah}/`} title={`${locale === 'en' ? surah.nameEn : surah.nameAr} ${ref}`} description={((own ? verse.translations[own] : verse.arabic) ?? '').slice(0, 155)}>
+  <div class="container-x pt-10 max-w-[var(--measure)]">
+    <Breadcrumbs items={[{ label: t('nav.home'), href: url.home(locale) }, { label: t('nav.verses') }, { label: ref }]} />
+
+    <header class="mt-8 flex items-end justify-between gap-4 flex-wrap">
+      <div>
+        <p class="eyebrow">{t('verse.surah')} {verse.surah} · <span class="t-ar normal-case tracking-normal text-base">{surah.nameAr}</span></p>
+        <h1 class="h-display text-4xl md:text-5xl text-primary mt-2"><span dir="ltr">{ref}</span>{locale === 'en' && <span class="text-muted text-2xl ms-3">{surah.nameEn}</span>}</h1>
+      </div>
+      <div class="flex gap-1">
+        <BookmarkButton locale={locale} kind="verse" id={ref} path={`verses/${verse.surah}/${verse.ayah}/`} titles={{ en: `${surah.nameEn} ${ref}`, ur: `${surah.nameAr} ${ref}`, ar: `${surah.nameAr} ${ref}` }} />
+        <button type="button" class="btn-ghost" data-copy={copyText} data-copied-label={t('verse.copied')}><span>{t('verse.copy')}</span></button>
+        <button type="button" class="btn-ghost" data-share={url.verse(locale, ref)} data-share-title={ref}><span>{t('verse.share')}</span></button>
+      </div>
+    </header>
+
+    <section class="mt-8 py-8 border-y border-line">
+      {verse.arabic ? <p class="quran text-ink" lang="ar">{verse.arabic}</p> : <p class="text-sm text-accent-text italic">{t('verse.arabicMissing')}</p>}
+      {trOrder.map((l) => (
+        <div class="mt-6">
+          <p class="text-xs text-muted mb-1">{trLabel(l)}</p>
+          {verse.translations[l]
+            ? <p class:list={['translation', l === 'ur' ? 't-ur text-[1.1rem]' : 't-en', own && l !== own && 'text-muted']} lang={l}>{verse.translations[l]}</p>
+            : <p class="text-sm text-muted italic">{t('verse.translationMissing')}</p>}
+        </div>
+      ))}
+    </section>
+
+    <div data-pagefind-body hidden aria-hidden="true">
+      <span data-pagefind-meta="title">{ref}</span>
+      <span data-pagefind-meta="surah">{locale === 'en' ? surah.nameEn : surah.nameAr}</span>
+      <span data-pagefind-meta="snippet">{snippet}</span>
+      <p>{indexText}</p>
+    </div>
+
+    <section class="mt-10" aria-labelledby="linked">
+      <h2 id="linked" class="h-display text-2xl text-primary">{t('verse.topicsTitle')} <span class="text-muted text-lg">({linked.length})</span></h2>
+      <ol class="index-list mt-5 border-y border-line">
+        {linked.map(({ tp, title, context }) => (
+          <li>
+            <a href={url.topic(locale, tp)} class="group block py-4 no-underline">
+              <span class="block group-hover:text-primary-2 group-hover:underline" lang={title.fallback ? title.lang : undefined}>{title.text}</span>
+              <span class="block text-sm text-muted mt-0.5">{context} · {n('count.verses', tp.verses.length)}</span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <PrevNext
+      locale={locale}
+      prev={prev && { href: url.verse(locale, prev.key), label: prev.key }}
+      next={next && { href: url.verse(locale, next.key), label: next.key }}
+    />
+  </div>
+  <VerseActions />
+</Base>

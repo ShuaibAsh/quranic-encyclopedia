@@ -1,0 +1,61 @@
+---
+import Base from '../../../layouts/Base.astro';
+import Breadcrumbs from '../../../components/Breadcrumbs.astro';
+import PrevNext from '../../../components/PrevNext.astro';
+import { CONTENT_TEXT_CLASS, LOCALES, LOCALE_CODES, type Locale } from '../../../i18n/config';
+import { useT } from '../../../i18n/ui';
+import { categories, chapterById, chapterTitle, displayTitle, siblings, topicById, url } from '../../../lib/data';
+import { idSlug } from '../../../lib/text';
+import type { Category } from '../../../schemas/processed';
+
+export function getStaticPaths() {
+  return LOCALE_CODES.flatMap((locale) => categories.map((category) => ({ params: { locale, slug: idSlug(category.id, category.slug) }, props: { category } })));
+}
+const locale = Astro.params.locale as Locale;
+const { category } = Astro.props as { category: Category };
+const { t, n } = useT(locale);
+const chapter = chapterById.get(category.chapterId)!;
+const cTitle = chapterTitle(chapter, locale).text;
+const title = displayTitle(category.title, locale);
+const { prev, next } = siblings(categories, category);
+const topicList = category.topicIds.map((id) => topicById.get(id)!);
+const altLang = LOCALES[locale].altTitleLang;
+const altTitle = category.title[altLang];
+---
+<Base locale={locale} path={`categories/${idSlug(category.id, category.slug)}/`} title={title.text} description={`${cTitle} — ${title.text}`}>
+  <div class="container-x pt-10 max-w-4xl">
+    <Breadcrumbs items={[
+      { label: t('nav.home'), href: url.home(locale) },
+      { label: cTitle, href: url.chapter(locale, chapter) },
+      { label: title.text },
+    ]} />
+    <header class="mt-8">
+      <p class="eyebrow"><a href={url.chapter(locale, chapter)} class="no-underline hover:underline">{cTitle}</a> · {t('category.label')}</p>
+      <h1 class="h-display text-3xl md:text-5xl text-primary mt-2" lang={title.fallback ? title.lang : undefined}>{title.text}</h1>
+      {altTitle && <p class:list={['mt-3 text-lg text-muted', CONTENT_TEXT_CLASS[altLang], altLang === 'en' && 'text-base']} lang={altLang}>{altTitle}</p>}
+      <p class="mt-4 text-muted">{n('count.topics', topicList.length)}</p>
+    </header>
+
+    {topicList.length === 0 ? (
+      <p class="mt-10 p-5 rounded-lg bg-sunken text-sm text-muted">{t('category.empty')}</p>
+    ) : (
+      <ol class="index-list mt-10 border-y border-line">
+        {topicList.map((tp, i) => { const tt = displayTitle(tp.title, locale); return (
+          <li>
+            <a href={url.topic(locale, tp)} class="group flex items-baseline gap-4 py-4 no-underline">
+              <span class="text-sm text-muted tabular-nums w-7 shrink-0">{i + 1}</span>
+              <span class="flex-1 group-hover:text-primary-2 group-hover:underline" lang={tt.fallback ? tt.lang : undefined}>{tt.text}</span>
+              <span class="text-muted text-sm tabular-nums shrink-0">{n('count.verses', tp.verses.length)}</span>
+            </a>
+          </li>
+        ); })}
+      </ol>
+    )}
+
+    <PrevNext
+      locale={locale}
+      prev={prev && { href: url.category(locale, prev), label: displayTitle(prev.title, locale).text }}
+      next={next && { href: url.category(locale, next), label: displayTitle(next.title, locale).text }}
+    />
+  </div>
+</Base>

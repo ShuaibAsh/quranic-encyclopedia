@@ -1,0 +1,189 @@
+@import 'tailwindcss';
+
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/source-serif-4';
+@import '@fontsource/noto-nastaliq-urdu/400.css';
+@import '@fontsource/noto-nastaliq-urdu/700.css';
+@import '@fontsource/noto-naskh-arabic/400.css';
+@import '@fontsource/noto-naskh-arabic/600.css';
+@import '@fontsource/noto-sans-arabic/400.css';
+@import '@fontsource/noto-sans-arabic/600.css';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* ---------- Design tokens ---------- */
+:root {
+  --c-bg: #faf9f6;
+  --c-surface: #ffffff;
+  --c-sunken: #f2f0ea;
+  --c-text: #1b2924;
+  --c-muted: #5b6b62;
+  --c-line: #e3e0d6;
+  --c-primary: #103c31;
+  --c-primary-2: #286451;
+  --c-accent: #c5a572;
+  --c-accent-text: #7d6235; /* gold dark enough for text (AA on bg) */
+  --c-focus: #286451;
+
+  --f-ui: 'Inter Variable', system-ui, sans-serif;
+  --f-serif: 'Source Serif 4 Variable', Georgia, serif;
+  --f-urdu: 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif;
+  --f-arabic: 'Noto Naskh Arabic', serif;
+  --f-arabic-ui: 'Noto Sans Arabic', 'Noto Naskh Arabic', sans-serif;
+  --f-quran: 'Noto Naskh Arabic', serif;
+
+  --quran-size: 1.75rem;
+  --measure: 46rem;
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --c-bg: #101a16;
+  --c-surface: #15221d;
+  --c-sunken: #0c1411;
+  --c-text: #e6ece8;
+  --c-muted: #9aaba2;
+  --c-line: #263731;
+  --c-primary: #a9d4c3;
+  --c-primary-2: #7fbca4;
+  --c-accent: #c5a572;
+  --c-accent-text: #d6bd8f;
+  --c-focus: #a9d4c3;
+  color-scheme: dark;
+}
+
+@theme {
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-sunken: var(--c-sunken);
+  --color-ink: var(--c-text);
+  --color-muted: var(--c-muted);
+  --color-line: var(--c-line);
+  --color-primary: var(--c-primary);
+  --color-primary-2: var(--c-primary-2);
+  --color-accent: var(--c-accent);
+  --color-accent-text: var(--c-accent-text);
+  --font-ui: var(--f-ui);
+  --font-serif: var(--f-serif);
+}
+
+@layer components {
+/* ---------- Base ---------- */
+html {
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: var(--f-ui);
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+}
+html[lang='ur'] body {
+  font-family: var(--f-urdu);
+  line-height: 2.1;
+  font-size: 1.08rem;
+}
+html[lang='ar'] body {
+  font-family: var(--f-arabic-ui);
+  line-height: 1.9;
+  font-size: 1.06rem;
+}
+html[lang='ar'] .h-display { font-family: var(--f-arabic); font-weight: 600; letter-spacing: 0; line-height: 1.6; }
+html[lang='ar'] .eyebrow { letter-spacing: 0; text-transform: none; font-size: 0.9rem; }
+html[lang='ur'] input { line-height: 2.4; padding-block: 0.2rem; }
+.qe-search input:focus-visible { outline: none; }
+body {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.6;
+}
+a {
+  color: inherit;
+  text-decoration-color: color-mix(in srgb, currentColor 30%, transparent);
+  text-underline-offset: 0.2em;
+}
+:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+
+.skip-link {
+  position: absolute;
+  inset-inline-start: 1rem;
+  top: -4rem;
+  background: var(--c-primary);
+  color: var(--c-bg);
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  z-index: 50;
+}
+.skip-link:focus { top: 1rem; }
+
+.container-x { width: 100%; max-width: 72rem; margin-inline: auto; padding-inline: 1.25rem; }
+@media (min-width: 768px) { .container-x { padding-inline: 2rem; } }
+
+/* Text in a language different from the page */
+.t-ar { font-family: var(--f-arabic); direction: rtl; unicode-bidi: isolate; }
+.t-ur { font-family: var(--f-urdu); direction: rtl; unicode-bidi: isolate; line-height: 2.1; }
+.t-en { font-family: var(--f-ui); direction: ltr; unicode-bidi: isolate; }
+
+.eyebrow {
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--c-accent-text);
+  font-weight: 600;
+}
+html[lang='ur'] .eyebrow { letter-spacing: 0; text-transform: none; font-size: 0.85rem; }
+
+.h-display { font-family: var(--f-serif); font-weight: 500; letter-spacing: -0.015em; line-height: 1.15; }
+html[lang='ur'] .h-display { font-family: var(--f-urdu); font-weight: 700; letter-spacing: 0; line-height: 2; }
+
+.rule-gold { height: 1px; background: linear-gradient(to right, transparent, var(--c-accent), transparent); border: 0; }
+
+/* ---------- Quran text ---------- */
+.quran {
+  font-family: var(--f-quran);
+  font-size: var(--quran-size);
+  line-height: 2.25;
+  direction: rtl;
+  text-align: right;
+  unicode-bidi: isolate;
+  font-feature-settings: 'kern', 'liga', 'calt';
+  word-spacing: 0.06em;
+}
+.translation { white-space: pre-line; }
+html[data-hide-translation] .translation { display: none; }
+
+/* ---------- Lists ---------- */
+.index-list > li + li { border-top: 1px solid var(--c-line); }
+.chip {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  font-size: 0.8rem; color: var(--c-muted);
+  border: 1px solid var(--c-line); border-radius: 999px; padding: 0.1rem 0.6rem;
+  white-space: nowrap;
+}
+.btn-ghost {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  font-size: 0.85rem; color: var(--c-muted);
+  padding: 0.35rem 0.6rem; border-radius: 6px;
+  border: 1px solid transparent; background: none; cursor: pointer;
+}
+.btn-ghost:hover { color: var(--c-text); border-color: var(--c-line); background: var(--c-surface); }
+
+details > summary { list-style: none; cursor: pointer; }
+details > summary::-webkit-details-marker { display: none; }
+details[open] .chev { transform: rotate(90deg); }
+[dir='rtl'] .chev { transform: scaleX(-1); }
+[dir='rtl'] details[open] .chev { transform: rotate(90deg); }
+.flip-rtl { }
+[dir='rtl'] .flip-rtl { transform: scaleX(-1); }
+
+}
+
+@layer components {
+  html[lang='ur'] .qe-results .text-xs { line-height: 2.3; }
+}

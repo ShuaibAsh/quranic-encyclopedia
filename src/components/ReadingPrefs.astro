@@ -1,0 +1,41 @@
+---
+import type { Locale } from '../i18n/config';
+import { LOCALES } from '../i18n/config';
+import { useT } from '../i18n/ui';
+interface Props { locale: Locale }
+const { t } = useT(Astro.props.locale);
+const hasTranslation = LOCALES[Astro.props.locale].translation !== null;
+---
+<div class="flex flex-wrap items-center gap-2 text-sm text-muted" aria-label={t('prefs.title')} role="group">
+  {hasTranslation && <label class="btn-ghost cursor-pointer select-none">
+    <input type="checkbox" class="accent-[var(--c-primary-2)]" data-pref="translation" checked />
+    {t('prefs.translation')}
+  </label>}
+  <span class="inline-flex items-center rounded-md border border-line">
+    <span class="px-2 hidden sm:inline">{t('prefs.arabicSize')}</span>
+    <button type="button" class="btn-ghost" data-pref="size-down" aria-label={`${t('prefs.arabicSize')} −`}><span class="t-ar text-sm">ا</span>−</button>
+    <button type="button" class="btn-ghost" data-pref="size-up" aria-label={`${t('prefs.arabicSize')} +`}><span class="t-ar text-lg">ا</span>+</button>
+  </span>
+</div>
+<script>
+  const root = document.documentElement;
+  const read = () => { try { return JSON.parse(localStorage.getItem('qe-prefs') || '{}'); } catch { return {}; } };
+  const save = (p: object) => { try { localStorage.setItem('qe-prefs', JSON.stringify(p)); } catch {} };
+  const prefs = read();
+  const cb = document.querySelector<HTMLInputElement>('[data-pref="translation"]');
+  if (cb) {
+    cb.checked = !prefs.hideTranslation;
+    cb.addEventListener('change', () => {
+      prefs.hideTranslation = !cb.checked;
+      root.toggleAttribute('data-hide-translation', prefs.hideTranslation);
+      save(prefs);
+    });
+  }
+  const setSize = (delta: number) => {
+    prefs.quranSize = Math.min(3.2, Math.max(1.25, Math.round(((prefs.quranSize ?? 1.75) + delta) * 100) / 100));
+    root.style.setProperty('--quran-size', prefs.quranSize + 'rem');
+    save(prefs);
+  };
+  document.querySelector('[data-pref="size-down"]')?.addEventListener('click', () => setSize(-0.25));
+  document.querySelector('[data-pref="size-up"]')?.addEventListener('click', () => setSize(0.25));
+</script>

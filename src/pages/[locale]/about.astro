@@ -1,0 +1,47 @@
+---
+import Base from '../../layouts/Base.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import { LOCALE_CODES, type Locale } from '../../i18n/config';
+import { useT } from '../../i18n/ui';
+import { site } from '../../config/site';
+import { meta, url } from '../../lib/data';
+
+export function getStaticPaths() {
+  return LOCALE_CODES.map((locale) => ({ params: { locale } }));
+}
+const locale = Astro.params.locale as Locale;
+const { t } = useT(locale);
+const c = meta.counts;
+const localName = locale === 'ur' ? site.nameUr : locale === 'ar' ? site.nameAr : site.name;
+---
+<Base locale={locale} path="about/" title={t('about.title')}>
+  <article class="container-x pt-10 max-w-[var(--measure)]">
+    <Breadcrumbs items={[{ label: t('nav.home'), href: url.home(locale) }, { label: t('about.title') }]} />
+    {locale !== 'ar' && <p class="t-ar text-3xl text-accent-text mt-10" style="line-height:1.8">{site.nameAr}</p>}
+    <h1 class:list={['h-display text-4xl md:text-5xl text-primary', locale === 'ar' ? 'mt-10' : 'mt-2']}>{localName}</h1>
+
+    <div class="mt-8 space-y-5 text-[1.05rem]">
+      <p>{t('home.aboutText')}</p>
+      <p>{t('about.stats', { chapters: c.chapters, categories: c.categories, topics: c.topics, verses: c.verses, associations: c.associations })}</p>
+    </div>
+
+    <h2 class="h-display text-2xl text-primary mt-12">{t('about.author')}</h2>
+    <p class="mt-4">{site.author[locale]}</p>
+
+    <h2 id="credits" class="h-display text-2xl text-primary mt-12">{t('footer.credits')}</h2>
+    <dl class="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-[0.95rem]">
+      <dt class="text-muted">{t('about.publisher')}</dt><dd>{site.publisher.name}</dd>
+      {(['en', 'ur'] as const).map((l) => (
+        <>
+          <dt class="text-muted" lang={l}>{site.translations[l].label}</dt>
+          <dd>
+            <span lang={l}>{site.translations[l].probableTitle}</span> — <span lang={l}>{site.translations[l].translator}</span>
+            {!site.translations[l].confirmed && <span class="block text-sm text-accent-text">{t('translation.unconfirmed')}</span>}
+          </dd>
+        </>
+      ))}
+      <dt class="text-muted">{t('about.source')}</dt><dd>{t('about.sourceText')}</dd>
+    </dl>
+    <p class="mt-8 text-sm text-muted" dir="ltr">{site.publisher.copyright}</p>
+  </article>
+</Base>

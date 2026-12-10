@@ -1,0 +1,14 @@
+// @ts-check
+import { defineConfig } from 'astro/config';
+import tailwindcss from '@tailwindcss/vite';
+
+// Production URL is not confirmed yet (see src/config/site.ts). Sitemaps will be
+// generated once SITE_URL is set at build time.
+const SITE_URL = process.env.SITE_URL;
+
+export default defineConfig({
+  site: SITE_URL || 'http://localhost:4321',
+  trailingSlash: 'always',
+  build: { format: 'directory', concurrency: 4 },
+  vite: { plugins: [tailwindcss()] },
+});

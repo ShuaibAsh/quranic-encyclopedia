@@ -1,0 +1,66 @@
+---
+import Base from '../../../layouts/Base.astro';
+import Breadcrumbs from '../../../components/Breadcrumbs.astro';
+import PrevNext from '../../../components/PrevNext.astro';
+import VerseCard from '../../../components/VerseCard.astro';
+import VerseActions from '../../../components/VerseActions.astro';
+import ReadingPrefs from '../../../components/ReadingPrefs.astro';
+import BookmarkButton from '../../../components/BookmarkButton.astro';
+import { CONTENT_TEXT_CLASS, LOCALES, LOCALE_CODES, type Locale } from '../../../i18n/config';
+import { useT } from '../../../i18n/ui';
+import { categoryById, chapterById, chapterTitle, displayTitle, siblings, topics, url, verseByKey } from '../../../lib/data';
+import { idSlug } from '../../../lib/text';
+import type { Topic } from '../../../schemas/processed';
+
+export function getStaticPaths() {
+  return LOCALE_CODES.flatMap((locale) => topics.map((topic) => ({ params: { locale, slug: idSlug(topic.id, topic.slug) }, props: { topic } })));
+}
+const locale = Astro.params.locale as Locale;
+const { topic } = Astro.props as { topic: Topic };
+const { t, n } = useT(locale);
+const chapter = chapterById.get(topic.chapterId)!;
+const category = topic.categoryId ? categoryById.get(topic.categoryId)! : null;
+const cTitle = chapterTitle(chapter, locale).text;
+const gTitle = category ? displayTitle(category.title, locale).text : null;
+const title = displayTitle(topic.title, locale);
+const { prev, next } = siblings(topics, topic);
+const firstVerse = topic.verses[0] ? verseByKey.get(topic.verses[0]) : undefined;
+const trLang = LOCALES[locale].translation;
+const description = ((trLang ? firstVerse?.translations[trLang] : firstVerse?.arabic) ?? title.text).slice(0, 155);
+const altLang = LOCALES[locale].altTitleLang;
+const altTitle = topic.title[altLang];
+---
+<Base locale={locale} path={`topics/${idSlug(topic.id, topic.slug)}/`} title={title.text} description={description}>
+  <div class="container-x pt-10 max-w-[var(--measure)]">
+    <Breadcrumbs items={[
+      { label: t('nav.home'), href: url.home(locale) },
+      { label: cTitle, href: url.chapter(locale, chapter) },
+      ...(category ? [{ label: gTitle!, href: url.category(locale, category) }] : []),
+      { label: title.text },
+    ]} />
+
+    <header class="mt-8 pb-8 border-b border-line">
+      <p class="eyebrow">
+        <a href={url.chapter(locale, chapter)} class="no-underline hover:underline">{cTitle}</a>
+        {category && <> · <a href={url.category(locale, category)} class="no-underline hover:underline">{gTitle}</a></>}
+      </p>
+      <h1 class="h-display text-3xl md:text-[2.6rem] text-primary mt-3" lang={title.fallback ? title.lang : undefined}>{title.text}</h1>
+      {altTitle && <p class:list={['mt-3 text-xl text-muted', CONTENT_TEXT_CLASS[altLang], altLang === 'en' && 'text-base']} lang={altLang}>{altTitle}</p>}
+      <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <span class="flex items-center gap-2"><span class="chip">{n('count.verses', topic.verses.length)}</span><BookmarkButton locale={locale} kind="topic" id={String(topic.id)} path={`topics/${idSlug(topic.id, topic.slug)}/`} titles={topic.title} /></span>
+        <ReadingPrefs locale={locale} />
+      </div>
+    </header>
+
+    <div class="divide-y divide-line">
+      {topic.verses.map((key, i) => <VerseCard locale={locale} verseKey={key} currentTopicId={topic.id} index={i} />)}
+    </div>
+
+    <PrevNext
+      locale={locale}
+      prev={prev && { href: url.topic(locale, prev), label: displayTitle(prev.title, locale).text }}
+      next={next && { href: url.topic(locale, next), label: displayTitle(next.title, locale).text }}
+    />
+  </div>
+  <VerseActions />
+</Base>

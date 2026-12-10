@@ -1,0 +1,22 @@
+---
+/** Root: send visitors to their stored or browser language, English by default. */
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>Quranic Encyclopedia</title>
+    <link rel="canonical" href="/en/" />
+    <script is:inline>
+      (function () {
+        var l = 'en';
+        try { l = localStorage.getItem('qe-locale') || ''; } catch (e) {}
+        if (l !== 'en' && l !== 'ur') l = /^ur\b/i.test(navigator.language || '') ? 'ur' : 'en';
+        location.replace('/' + l + '/');
+      })();
+    </script>
+    <meta http-equiv="refresh" content="1; url=/en/" />
+  </head>
+  <body><a href="/en/">Quranic Encyclopedia</a></body>
+</html>

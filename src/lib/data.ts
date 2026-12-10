@@ -1,0 +1,78 @@
+/**
+ * Build-time data access for pages. Loaded once per build process.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Category, Chapter, Dataset, Localised, Surah, Topic, Verse } from '../schemas/processed.ts';
+import { LOCALES, type Locale } from '../i18n/config.ts';
+import { idSlug } from './text.ts';
+import { useT } from '../i18n/ui.ts';
+
+const dir = join(process.cwd(), 'data/processed');
+const dataset = JSON.parse(readFileSync(join(dir, 'dataset.json'), 'utf8')) as Dataset;
+const verseList = JSON.parse(readFileSync(join(dir, 'verses.json'), 'utf8')) as Verse[];
+
+export const meta = dataset.meta;
+export const chapters: Chapter[] = dataset.chapters;
+export const categories: Category[] = dataset.categories;
+export const topics: Topic[] = dataset.topics;
+export const verses: Verse[] = verseList;
+
+export const chapterById = new Map(chapters.map((c) => [c.id, c]));
+export const categoryById = new Map(categories.map((c) => [c.id, c]));
+export const topicById = new Map(topics.map((t) => [t.id, t]));
+export const verseByKey = new Map(verses.map((v) => [v.key, v]));
+export const surahByNumber = new Map<number, Surah>(dataset.surahs.map((s) => [s.number, s]));
+
+/** Title in the locale's language, or null (never a machine translation). */
+export function localTitle(title: Localised, locale: Locale): string | null {
+  for (const l of LOCALES[locale].titleLangs) if (title[l]) return title[l]!;
+  return null;
+}
+
+/** Title with explicit fallback info so the UI can show it transparently. */
+export function displayTitle(title: Localised, locale: Locale): { text: string; lang: string; fallback: boolean } {
+  const own = localTitle(title, locale);
+  if (own) return { text: own, lang: LOCALES[locale].htmlLang, fallback: false };
+  const any = title.en ?? title.ur ?? title.ar ?? '';
+  const lang = title.en ? 'en' : title.ur ? 'ur' : 'ar';
+  return { text: any, lang, fallback: true };
+}
+
+// ---------- URLs ----------
+export const url = {
+  home: (l: Locale) => `/${l}/`,
+  about: (l: Locale) => `/${l}/about/`,
+  search: (l: Locale) => `/${l}/search/`,
+  chapters: (l: Locale) => `/${l}/chapters/`,
+  chapter: (l: Locale, c: Chapter) => `/${l}/chapters/${idSlug(c.id, c.slug)}/`,
+  category: (l: Locale, c: Category) => `/${l}/categories/${idSlug(c.id, c.slug)}/`,
+  topic: (l: Locale, t: Topic) => `/${l}/topics/${idSlug(t.id, t.slug)}/`,
+  verse: (l: Locale, key: string) => `/${l}/verses/${key.replace(':', '/')}/`,
+};
+
+// ---------- Navigation helpers ----------
+export function siblings<T>(list: T[], item: T): { prev: T | null; next: T | null } {
+  const i = list.indexOf(item);
+  return { prev: i > 0 ? list[i - 1]! : null, next: i >= 0 && i < list.length - 1 ? list[i + 1]! : null };
+}
+
+/** Preview of a chapter's contents (first category or topic titles) — real data, used while titles are pending. */
+export function chapterPreview(c: Chapter, locale: Locale, max = 3): string[] {
+  const items = c.categoryIds.length
+    ? c.categoryIds.map((id) => categoryById.get(id)!.title)
+    : c.directTopicIds.map((id) => topicById.get(id)!.title);
+  return items.slice(0, max).map((t) => displayTitle(t, locale).text);
+}
+
+/** Chapter title: verified title from config, otherwise "Chapter N" (never invented). */
+export function chapterTitle(c: Chapter, locale: Locale): { text: string; pending: boolean } {
+  const own = c.titleVerified ? localTitle(c.title, locale) : null;
+  if (own) return { text: own, pending: false };
+  return { text: `${useT(locale).t('chapter.word')} ${c.id}`, pending: true };
+}
+
+/** All locale × item combinations for getStaticPaths. */
+export function perLocale<T>(items: T[], locales: Locale[], fn: (item: T, l: Locale) => { params: Record<string, string>; props: Record<string, unknown> }) {
+  return locales.flatMap((l) => items.map((it) => fn(it, l)));
+}
