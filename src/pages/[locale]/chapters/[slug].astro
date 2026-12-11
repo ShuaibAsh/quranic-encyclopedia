@@ -33,6 +33,7 @@ const groups: { id: string; href?: string; title?: ReturnType<typeof displayTitl
   ? cats.map((g) => ({ id: `s-${g.id}`, href: url.category(locale, g), title: displayTitle(g.title, locale), alt: altLang === 'ar' ? g.title.ar : undefined, q: key(g.title), topics: g.topicIds.map((id) => topicById.get(id)!) }))
   : [{ id: 's-direct', q: '', topics: direct }];
 const showFilter = chapter.topicCount > 8;
+const FOLD = 6; // cards shown per section before "Show all"
 ---
 <Base locale={locale} path={path} title={title.text} description={cats.slice(0, 4).map((g) => displayTitle(g.title, locale).text).join(' · ') || undefined}>
   <div class="container-x pt-6 md:pt-8 max-w-6xl">
@@ -111,14 +112,20 @@ const showFilter = chapter.topicCount > 8;
                   <span class="count shrink-0 mt-1">{n('count.topics', g.topics.length)}</span>
                 </header>
               )}
-              <ol class="card p-1.5 flex flex-col">
-                {g.topics.map((tp) => { const tt = displayTitle(tp.title, locale); return (
-                  <li data-q={key(tp.title)}><a href={url.topic(locale, tp)} class="row-link !px-3 !py-2.5 justify-between">
-                    <span class="min-w-0" lang={tt.fallback ? tt.lang : undefined}>{tt.text}</span>
-                    <span class="text-xs text-muted tabular-nums shrink-0">{n('count.verses', tp.verses.length)}</span>
-                  </a></li>
+              <ol class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-cards>
+                {g.topics.map((tp, j) => { const tt = displayTitle(tp.title, locale); const at = altLang === 'ar' && tp.title.ar !== tt.text ? tp.title.ar : undefined; return (
+                  <li data-q={key(tp.title)} data-extra={j >= FOLD ? '' : undefined} hidden={j >= FOLD}>
+                    <a href={url.topic(locale, tp)} class="card card-link h-full flex flex-col p-4 no-underline group">
+                      <span class="font-medium text-ink leading-snug group-hover:text-primary" lang={tt.fallback ? tt.lang : undefined}>{tt.text}</span>
+                      {at && <span class="mt-1.5 t-ar text-muted text-[0.95rem] line-clamp-2 ltr:text-left" style="line-height:1.65" lang="ar">{at}</span>}
+                      <span class="mt-auto pt-3"><span class="count">{n('count.verses', tp.verses.length)}</span></span>
+                    </a>
+                  </li>
                 ); })}
               </ol>
+              {g.topics.length > FOLD && (
+                <button type="button" class="btn-outline mt-3" data-more data-more-label={t('chapter.showAll', { n: g.topics.length })} data-less-label={t('chapter.showLess')} aria-expanded="false">{t('chapter.showAll', { n: g.topics.length })}</button>
+              )}
             </section>
           ))}
         </div>
@@ -145,21 +152,34 @@ const showFilter = chapter.topicCount > 8;
     const input = root.querySelector<HTMLInputElement>('[data-filter]');
     const sections = [...root.querySelectorAll<HTMLElement>('[data-section]')];
     const none = root.querySelector<HTMLElement>('[data-none]');
-    input?.addEventListener('input', () => {
-      const q = normalizeForSearch(input.value);
+    const apply = () => {
+      const q = input ? normalizeForSearch(input.value) : '';
       let any = false;
       for (const s of sections) {
+        const open = s.dataset.open === 'true';
         const secHit = q !== '' && (s.dataset.q ?? '').includes(q);
         let shown = 0;
         for (const li of s.querySelectorAll<HTMLElement>('li[data-q]')) {
-          const hit = !q || secHit || (li.dataset.q ?? '').includes(q);
+          const hit = q ? secHit || (li.dataset.q ?? '').includes(q) : open || !li.hasAttribute('data-extra');
           li.hidden = !hit; if (hit) shown++;
         }
-        s.hidden = shown === 0; if (shown) any = true;
-        document.querySelector<HTMLElement>(`[data-toc="${s.id}"]`)?.toggleAttribute('hidden', shown === 0);
+        const more = s.querySelector<HTMLElement>('[data-more]');
+        if (more) more.hidden = q !== '';
+        s.hidden = q !== '' && shown === 0; if (shown) any = true;
+        document.querySelector<HTMLElement>(`[data-toc="${s.id}"]`)?.toggleAttribute('hidden', s.hidden);
       }
       if (none) none.hidden = any;
-    });
+    };
+    input?.addEventListener('input', apply);
+    root.querySelectorAll<HTMLButtonElement>('[data-more]').forEach((b) => b.addEventListener('click', () => {
+      const s = b.closest<HTMLElement>('[data-section]')!;
+      const open = s.dataset.open !== 'true';
+      s.dataset.open = String(open);
+      b.setAttribute('aria-expanded', String(open));
+      b.textContent = open ? b.dataset.lessLabel! : b.dataset.moreLabel!;
+      apply();
+      if (!open) s.scrollIntoView({ block: 'start' });
+    }));
     // Close the mobile section menu after a jump.
     root.querySelectorAll<HTMLAnchorElement>('[data-jump] a').forEach((a) => a.addEventListener('click', () => a.closest('details')?.removeAttribute('open')));
     // Highlight the section in view in the desktop index.

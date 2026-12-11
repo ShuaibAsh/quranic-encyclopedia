@@ -23,9 +23,15 @@ test('1b. chapter filter narrows the topics (en)', async ({ page }) => {
   await page.goto('/en/chapters/1-belief-in-god/');
   const rows = page.locator('[data-section] li:visible');
   const before = await rows.count();
-  await page.locator('[data-filter]').fill('repentance');
+  await page.locator('[data-filter]').fill('ex nihilo');
   await expect.poll(() => rows.count()).toBeLessThan(before);
-  await expect(rows.first()).toBeVisible();
+  await expect(rows.first()).toContainText('ex nihilo');
+  await page.locator('[data-filter]').fill('');
+  // Large sections fold; "Show all" reveals every topic card.
+  const sec = page.locator('[data-section]').filter({ has: page.locator('[data-more]') }).first();
+  const folded = await sec.locator('li:visible').count();
+  await sec.locator('[data-more]').click();
+  await expect.poll(() => sec.locator('li:visible').count()).toBeGreaterThan(folded);
   await page.locator('[data-filter]').fill('zzzzqqq');
   await expect(page.locator('[data-none]')).toBeVisible();
 });
