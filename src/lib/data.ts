@@ -2,6 +2,7 @@
  * Build-time data access for pages. Loaded once per build process.
  */
 import { readFileSync } from 'node:fs';
+import { withBase } from './base';
 import { join } from 'node:path';
 import type { Category, Chapter, Dataset, Localised, Surah, Topic, Verse } from '../schemas/processed.ts';
 import { LOCALES, type Locale } from '../i18n/config.ts';
@@ -41,14 +42,14 @@ export function displayTitle(title: Localised, locale: Locale): { text: string; 
 
 // ---------- URLs ----------
 export const url = {
-  home: (l: Locale) => `/${l}/`,
-  about: (l: Locale) => `/${l}/about/`,
-  search: (l: Locale) => `/${l}/search/`,
-  chapters: (l: Locale) => `/${l}/chapters/`,
-  chapter: (l: Locale, c: Chapter) => `/${l}/chapters/${idSlug(c.id, c.slug)}/`,
-  category: (l: Locale, c: Category) => `/${l}/categories/${idSlug(c.id, c.slug)}/`,
-  topic: (l: Locale, t: Topic) => `/${l}/topics/${idSlug(t.id, t.slug)}/`,
-  verse: (l: Locale, key: string) => `/${l}/verses/${key.replace(':', '/')}/`,
+  home: (l: Locale) => withBase(`/${l}/`),
+  about: (l: Locale) => withBase(`/${l}/about/`),
+  search: (l: Locale) => withBase(`/${l}/search/`),
+  chapters: (l: Locale) => withBase(`/${l}/chapters/`),
+  chapter: (l: Locale, c: Chapter) => withBase(`/${l}/chapters/${idSlug(c.id, c.slug)}/`),
+  category: (l: Locale, c: Category) => withBase(`/${l}/categories/${idSlug(c.id, c.slug)}/`),
+  topic: (l: Locale, t: Topic) => withBase(`/${l}/topics/${idSlug(t.id, t.slug)}/`),
+  verse: (l: Locale, key: string) => withBase(`/${l}/verses/${key.replace(':', '/')}/`),
 };
 
 // ---------- Navigation helpers ----------

@@ -37,8 +37,8 @@ const popular = POPULAR.flatMap((p) => {
     name: site.name,
     alternateName: [site.nameAr, site.nameUr],
     inLanguage: LOCALES[locale].htmlLang,
-    url: new URL(`/${locale}/`, Astro.site).href,
-    potentialAction: { '@type': 'SearchAction', target: new URL(`/${locale}/search/?q={query}`, Astro.site).href, 'query-input': 'required name=query' },
+    url: new URL(url.home(locale), Astro.site).href,
+    potentialAction: { '@type': 'SearchAction', target: new URL(`${url.search(locale)}?q={query}`, Astro.site).href, 'query-input': 'required name=query' },
     about: { '@type': 'Book', name: 'Al-Mawsūʿa al-Qurʾāniyya', alternateName: site.nameAr, author: { '@type': 'Person', name: site.author.en } },
   })} />
   <section class="hero-band">
@@ -112,11 +112,12 @@ const popular = POPULAR.flatMap((p) => {
 </Base>
 
 <script>
+  import { withBase } from '../../lib/base';
   const box = document.querySelector<HTMLElement>('[data-resume]');
   try {
     const raw = box && localStorage.getItem(`qe-last-${box.dataset.locale}`);
     const last = raw ? (JSON.parse(raw) as { href?: string; title?: string; group?: string }) : null;
-    if (box && last?.href?.startsWith(`/${box.dataset.locale}/topics/`) && last.title) {
+    if (box && last?.href?.startsWith(withBase(`/${box.dataset.locale}/topics/`)) && last.title) {
       box.querySelector('a')!.setAttribute('href', last.href);
       box.querySelector('[data-resume-title]')!.textContent = last.title;
       box.querySelector('[data-resume-group]')!.textContent = last.group ?? '';

@@ -8,6 +8,8 @@ const SITE_URL = process.env.SITE_URL;
 
 export default defineConfig({
   site: SITE_URL || 'http://localhost:4321',
+  // '/quranenc' on GitHub Pages (BASE_PATH), '/' locally.
+  base: process.env.BASE_PATH || '/',
   trailingSlash: 'always',
   // Load the next page while the pointer hovers / the finger touches a link: navigation feels instant.
   prefetch: { prefetchAll: true, defaultStrategy: 'hover' },

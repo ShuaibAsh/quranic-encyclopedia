@@ -23,6 +23,7 @@ const labels = { topic: t('topic.label'), verse: t('nav.verses'), remove: t('boo
 </Base>
 
 <script>
+  import { withBase } from '../../lib/base';
   const KEY = 'qe-bookmarks';
   const list = document.getElementById('bm-list')!;
   const empty = document.getElementById('bm-empty')!;
@@ -43,7 +44,7 @@ const labels = { topic: t('topic.label'), verse: t('nav.verses'), remove: t('boo
       chip.className = 'chip shrink-0';
       chip.textContent = r.kind === 'topic' ? L.topic : L.verse;
       const a = document.createElement('a');
-      a.href = `/${locale}/${r.path}`;
+      a.href = withBase(`/${locale}/${r.path}`);
       a.className = 'flex-1 min-w-0 font-medium no-underline hover:text-primary';
       const title = r.titles[lang] ?? r.titles.en ?? r.titles.ur ?? r.titles.ar ?? r.id;
       a.textContent = title;

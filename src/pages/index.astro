@@ -1,5 +1,6 @@
 ---
 /** Root: send visitors to their stored or browser language, English by default. */
+import { BASE } from '../lib/base';
 ---
 <!doctype html>
 <html lang="en">
@@ -7,16 +8,16 @@
     <meta charset="utf-8" />
     <meta name="robots" content="noindex" />
     <title>Quranic Encyclopedia</title>
-    <link rel="canonical" href="/en/" />
-    <script is:inline>
+    <link rel="canonical" href={`${BASE}/en/`} />
+    <script is:inline define:vars={{ BASE }}>
       (function () {
         var l = 'en';
         try { l = localStorage.getItem('qe-locale') || ''; } catch (e) {}
         if (l !== 'en' && l !== 'ur') l = /^ur\b/i.test(navigator.language || '') ? 'ur' : 'en';
-        location.replace('/' + l + '/');
+        location.replace(BASE + '/' + l + '/');
       })();
     </script>
-    <meta http-equiv="refresh" content="1; url=/en/" />
+    <meta http-equiv="refresh" content={`1; url=${BASE}/en/`} />
   </head>
-  <body><a href="/en/">Quranic Encyclopedia</a></body>
+  <body><a href={`${BASE}/en/`}>Quranic Encyclopedia</a></body>
 </html>

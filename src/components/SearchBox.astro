@@ -1,4 +1,5 @@
 ---
+import { withBase } from '../lib/base';
 /**
  * Client-side search over chapter / category / topic titles of the current locale
  * (+ Arabic and English titles as secondary keys) and verse references (e.g. 2:153).
@@ -22,7 +23,7 @@ const labels = {
 };
 ---
 <div class="qe-search relative" data-locale={locale} data-verse-limit={verseLimit} data-labels={JSON.stringify(labels)}>
-  <form role="search" action={`/${locale}/search/`} method="get" class:list={['qe-field', size === 'lg' ? 'qe-field-lg' : 'qe-field-sm']}>
+  <form role="search" action={withBase(`/${locale}/search/`)} method="get" class:list={['qe-field', size === 'lg' ? 'qe-field-lg' : 'qe-field-sm']}>
     <label class="sr-only" for={`q-${uid}`}>{t('search.label')}</label>
     <svg width={size === 'lg' ? 22 : 17} height={size === 'lg' ? 22 : 17} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" class="text-accent shrink-0" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
     <input
@@ -48,13 +49,14 @@ const labels = {
 
 <script>
   import { normalizeForSearch } from '../lib/normalize';
+  import { BASE, withBase } from '../lib/base';
   import { parseReferenceQuery, isValidVerse } from '../lib/quran';
 
   type Entry = [type: 'c' | 'g' | 't', href: string, title: string, sub: string, keys: string, count: number];
   type Index = { entries: Entry[]; verses: string[] };
   const cache = new Map<string, Promise<Index>>();
   const load = (locale: string) => {
-    if (!cache.has(locale)) cache.set(locale, fetch(`/${locale}/search-index.json`).then((r) => r.json()));
+    if (!cache.has(locale)) cache.set(locale, fetch(withBase(`/${locale}/search-index.json`)).then((r) => r.json()));
     return cache.get(locale)!;
   };
 
@@ -62,8 +64,8 @@ const labels = {
   type Pagefind = { search: (q: string) => Promise<{ results: PagefindResult[] }> };
   let pagefind: Promise<Pagefind | null> | null = null;
   const loadPagefind = () =>
-    (pagefind ??= import(/* @vite-ignore */ `${location.origin}/pagefind/pagefind.js`).then(
-      (m: Pagefind) => m,
+    (pagefind ??= import(/* @vite-ignore */ `${location.origin}${BASE}/pagefind/pagefind.js`).then(
+      async (m: Pagefind & { options?: (o: { baseUrl: string }) => Promise<void> }) => { await m.options?.({ baseUrl: `${BASE}/` }); return m; },
       () => null, // not built (dev mode) → titles-only search
     ));
 
@@ -108,7 +110,7 @@ const labels = {
         const key = `${ref.surah}:${ref.ayah}`;
         if (!isValidVerse(ref.surah, ref.ayah)) return render(`<li class="px-3 py-3 text-sm text-muted">${escapeHtml(L.invalid)}</li>`);
         if (!idx.verses.includes(key)) return render(`<li class="px-3 py-3 text-sm text-muted">${escapeHtml(key)} — ${escapeHtml(L.notIndexed)}</li>`);
-        return render(option(`/${locale}/verses/${ref.surah}/${ref.ayah}/`, `<span dir="ltr">${key}</span>`, '', L.openVerse));
+        return render(option(withBase(`/${locale}/verses/${ref.surah}/${ref.ayah}/`), `<span dir="ltr">${key}</span>`, '', L.openVerse));
       }
       const nq = normalizeForSearch(q);
       const terms = nq.split(' ').filter(Boolean);
