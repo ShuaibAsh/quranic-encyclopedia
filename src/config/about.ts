@@ -31,10 +31,16 @@ type AboutText = {
   siteTitle: string; siteNoWords: string;
   edition: string; team: string; preface: string;
   source: string;
+  prefaceTitle: string; prefaceIntro: string; prefaceMore: string; prefaceGap: string; verseLink: string;
 };
 
 export const ABOUT: Record<Locale, AboutText> = {
   en: {
+    prefaceTitle: 'Preface',
+    prefaceIntro: 'From the preface of the English edition (vol. I, pp. 7–11 and 22), reproduced as printed.',
+    prefaceMore: 'Read the full preface',
+    prefaceGap: 'Pages 12–21 present the volumes and the index of Qur’anic words (summarised below).',
+    verseLink: 'Open the verse',
     bookTitle: 'The printed encyclopedia',
     book1: 'According to the preface of the English edition, the Qur’anic Encyclopedia is the fruit of the author’s fifty years of study of the Qur’an. It comprises eight volumes and around five thousand subjects, worded to meet the needs of our time, including modern, scientific and philosophical questions.',
     book2: 'Its aim is to present the subjects of the Qur’an in a thematic and organised way, so that readers who are not specialists, and those who do not read Arabic, can find their way through the Qur’an and draw guidance from it directly. The preface describes it as “a key to opening the doors of Qur’anic knowledge”.',
@@ -51,6 +57,11 @@ export const ABOUT: Record<Locale, AboutText> = {
     source: 'Source of this page: Qur’anic Encyclopaedia, vol. I, Preface and “Unique Features of the Qur’anic Encyclopedia”, pp. 5–22.',
   },
   ur: {
+    prefaceTitle: 'مقدمہ',
+    prefaceIntro: 'انگریزی ایڈیشن کا مقدمہ (جلد اول، صفحات 7–11 اور 22)، بعینہٖ انگریزی میں۔',
+    prefaceMore: 'مکمل مقدمہ پڑھیں',
+    prefaceGap: 'صفحات 12–21 میں جلدوں اور قرآنی الفاظ کے اشاریے کا تعارف ہے (خلاصہ نیچے)۔',
+    verseLink: 'آیت دیکھیں',
     bookTitle: 'مطبوعہ انسائیکلوپیڈیا',
     book1: 'انگریزی ایڈیشن کے مقدمے کے مطابق قرآنی انسائیکلوپیڈیا مؤلف کے قرآن مجید کے پچاس سالہ مطالعے کا ثمر ہے۔ یہ آٹھ جلدوں اور تقریباً پانچ ہزار موضوعات پر مشتمل ہے، جنہیں عصرِ حاضر کی ضروریات کے مطابق مرتب کیا گیا ہے، اور ان میں جدید، سائنسی اور فلسفیانہ موضوعات بھی شامل ہیں۔',
     book2: 'اس کا مقصد قرآن مجید کے موضوعات کو منظم اور موضوعاتی انداز میں پیش کرنا ہے، تاکہ غیر متخصص قارئین اور عربی نہ جاننے والے بھی براہِ راست قرآن مجید سے رہنمائی حاصل کر سکیں۔',
@@ -67,6 +78,11 @@ export const ABOUT: Record<Locale, AboutText> = {
     source: 'اس صفحے کا ماخذ: قرآنی انسائیکلوپیڈیا (انگریزی)، جلد اول، مقدمہ اور خصوصیات، صفحات 5–22۔',
   },
   ar: {
+    prefaceTitle: 'المقدمة',
+    prefaceIntro: 'مقدمة الطبعة الإنجليزية (المجلد الأول، الصفحات 7–11 و22)، منقولة بالإنجليزية كما طُبعت.',
+    prefaceMore: 'اقرأ المقدمة كاملة',
+    prefaceGap: 'تعرض الصفحات 12–21 المجلدات وفهرس ألفاظ القرآن (ملخّصة أدناه).',
+    verseLink: 'افتح الآية',
     bookTitle: 'الموسوعة المطبوعة',
     book1: 'بحسب مقدمة الطبعة الإنجليزية، فإن الموسوعة القرآنية ثمرة خمسين عامًا من دراسة المؤلف للقرآن الكريم. وتقع في ثمانية مجلدات تضم نحو خمسة آلاف موضوع، صيغت بما يلبّي حاجات العصر، ومنها موضوعات حديثة وعلمية وفلسفية.',
     book2: 'وتهدف إلى عرض موضوعات القرآن الكريم عرضًا موضوعيًا منظّمًا، ليتمكن غير المتخصصين وغير الناطقين بالعربية من الوصول إلى آيات القرآن الكريم والاهتداء بها مباشرة.',

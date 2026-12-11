@@ -24,11 +24,11 @@ export const site = {
   },
   /**
    * Translation credits. The source archive has NO translation metadata —
-   * `confirmed` must stay false until the editorial team confirms the identity.
+   * `confirmed`: identity confirmed by the owner (Minhaj-ul-Quran), 2026-12-11.
    */
   translations: {
-    en: { label: 'English translation', probableTitle: 'The Manifest Qur’an', translator: 'Dr Muhammad Tahir-ul-Qadri', confirmed: false },
-    ur: { label: 'اردو ترجمہ', probableTitle: 'عرفان القرآن', translator: 'ڈاکٹر محمد طاہرالقادری', confirmed: false },
+    en: { label: 'English translation', probableTitle: 'The Manifest Qur’an', translator: 'Dr Muhammad Tahir-ul-Qadri', confirmed: true },
+    ur: { label: 'اردو ترجمہ', probableTitle: 'عرفان القرآن', translator: 'ڈاکٹر محمد طاہرالقادری', confirmed: true },
   },
   /** Contact — leave null rather than inventing an address. */
   contactUrl: null as string | null,

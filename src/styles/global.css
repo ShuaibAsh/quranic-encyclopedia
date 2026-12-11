@@ -329,3 +329,9 @@ details[open] > summary .chev { transform: rotate(90deg); }
 @view-transition { navigation: auto; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.18s; }
 @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+
+/* Preface (About page) */
+.preface { font-size: 1.05rem; line-height: 1.75; }
+.preface > p, .preface > details > div > p { margin-bottom: 1.1rem; }
+.preface .hon { font-family: var(--f-arabic); font-size: 0.95em; white-space: nowrap; }
+.preface-quote { margin: 0.5rem 0 1.25rem; padding: 0.75rem 1.1rem; border-inline-start: 3px solid var(--c-accent); background: var(--c-sunken); border-radius: 0 12px 12px 0; font-style: italic; }
