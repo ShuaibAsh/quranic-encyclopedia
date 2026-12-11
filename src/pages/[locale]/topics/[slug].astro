@@ -6,9 +6,10 @@ import VerseCard from '../../../components/VerseCard.astro';
 import VerseActions from '../../../components/VerseActions.astro';
 import ReadingPrefs from '../../../components/ReadingPrefs.astro';
 import BookmarkButton from '../../../components/BookmarkButton.astro';
+import Icon from '../../../components/Icon.astro';
 import { CONTENT_TEXT_CLASS, LOCALES, LOCALE_CODES, type Locale } from '../../../i18n/config';
 import { useT } from '../../../i18n/ui';
-import { categoryById, chapterById, chapterTitle, displayTitle, siblings, topicById, topics, url, verseByKey } from '../../../lib/data';
+import { categoryById, chapterById, chapterTitle, displayTitle, siblings, topicById, topics, url, verseByKey, verifiedChapterTitle } from '../../../lib/data';
 import { idSlug } from '../../../lib/text';
 import type { Topic } from '../../../schemas/processed';
 
@@ -30,19 +31,27 @@ const description = ((trLang ? firstVerse?.translations[trLang] : firstVerse?.ar
 const altLang = LOCALES[locale].altTitleLang;
 const altTitle = topic.title[altLang];
 const siblingTopics = category ? category.topicIds.map((id) => topicById.get(id)!) : chapter.directTopicIds.map((id) => topicById.get(id)!);
+const pos = siblingTopics.findIndex((tp) => tp.id === topic.id) + 1;
+const groupTitle = category ? gTitle! : cTitle;
+const groupHref = category ? url.category(locale, category) : url.chapter(locale, chapter);
+const chapterAnchor = `${url.chapter(locale, chapter)}${category ? `#s-${category.id}` : ''}`;
+const positionText = t('topic.position', { i: pos, n: siblingTopics.length });
+const prevLabel = prev ? displayTitle(prev.title, locale) : null;
+const nextLabel = next ? displayTitle(next.title, locale) : null;
 ---
 <Base locale={locale} path={`topics/${idSlug(topic.id, topic.slug)}/`} title={title.text} description={description}>
-  <div class="container-x pt-6 md:pt-8">
-    <Breadcrumbs items={[
+  <div class="container-x pt-6 md:pt-8 pb-20 lg:pb-0">
+    <div class="hidden md:block"><Breadcrumbs items={[
       { label: t('nav.home'), href: url.home(locale) },
-      { label: cTitle, href: url.chapter(locale, chapter) },
+      verifiedChapterTitle(chapter, locale) ? { label: cTitle, href: url.chapter(locale, chapter) } : { label: t('nav.browse'), href: `${url.chapters(locale)}#ch-${chapter.id}` },
       ...(category ? [{ label: gTitle!, href: url.category(locale, category) }] : []),
       { label: title.text },
-    ]} />
+    ]} /></div>
 
-    <div class="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-12">
+    <div class="md:mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-12">
       <div class="min-w-0">
         <header class="pb-6 border-b border-line">
+          <p class="mb-2 text-sm"><a href={groupHref} class="font-semibold text-primary no-underline hover:underline">{groupTitle}</a></p>
           <h1 class="h-display text-[1.75rem] md:text-[2.4rem]" lang={title.fallback ? title.lang : undefined}>{title.text}</h1>
           {altTitle && <p class:list={['mt-2', CONTENT_TEXT_CLASS[altLang], altLang === 'ar' ? 'text-2xl text-primary font-semibold leading-[1.7] ltr:text-left' : 'text-base text-muted']} lang={altLang}>{altTitle}</p>}
           <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
@@ -58,35 +67,24 @@ const siblingTopics = category ? category.topicIds.map((id) => topicById.get(id)
           {topic.verses.map((key, i) => <VerseCard locale={locale} verseKey={key} currentTopicId={topic.id} index={i} />)}
         </div>
 
-        {siblingTopics.length > 1 && (
-          <details class="lg:hidden card mt-8 overflow-hidden">
-            <summary class="flex items-center gap-3 p-4 hover:bg-sunken transition-colors">
-              <span class="flex-1 min-w-0 font-semibold">{category ? gTitle : cTitle}</span>
-              <span class="count">{n('count.topics', siblingTopics.length)}</span>
-              <svg class="chev text-muted shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
-            </summary>
-            <ol class="flex flex-col gap-0.5 p-2 border-t border-line">
-              {siblingTopics.map((tp) => { const tt = displayTitle(tp.title, locale); return (
-                <li><a href={url.topic(locale, tp)} class="row-link !py-2.5 !px-2 text-[0.95rem] justify-between" aria-current={tp.id === topic.id ? 'page' : undefined}>
-                  <span class="min-w-0" lang={tt.fallback ? tt.lang : undefined}>{tt.text}</span>
-                  <span class="text-xs text-muted tabular-nums shrink-0">{tp.verses.length}</span>
-                </a></li>
-              ); })}
-            </ol>
-          </details>
-        )}
 
         <PrevNext
           locale={locale}
-          prev={prev && { href: url.topic(locale, prev), label: displayTitle(prev.title, locale).text }}
-          next={next && { href: url.topic(locale, next), label: displayTitle(next.title, locale).text }}
+          prev={prev && { href: url.topic(locale, prev), label: prevLabel!.text }}
+          next={next && { href: url.topic(locale, next), label: nextLabel!.text }}
+          prevText={t('nav.prevTopic')}
+          nextText={t('nav.nextTopic')}
         />
       </div>
 
       {siblingTopics.length > 1 && (
         <aside class="hidden lg:block" aria-labelledby="siblings-title">
           <div class="sticky top-24 card p-3 max-h-[calc(100dvh-7.5rem)] overflow-auto scroll-fade">
-            <h2 id="siblings-title" class="px-2 pt-1 pb-3 mb-1 border-b border-line"><a href={category ? url.category(locale, category) : url.chapter(locale, chapter)} class="font-semibold text-[0.95rem] text-ink no-underline hover:text-primary">{category ? gTitle : cTitle}</a></h2>
+            <div class="px-2 pt-1 pb-3 mb-1 border-b border-line">
+              <a href={chapterAnchor} class="flex items-center gap-2 text-xs text-muted no-underline hover:text-primary"><span class="num-tile !w-5 !h-5 !text-[0.65rem] !rounded-md">{chapter.id}</span><span class="line-clamp-1">{cTitle}</span></a>
+              <h2 id="siblings-title" class="mt-2"><a href={groupHref} class="font-semibold text-[0.95rem] text-ink no-underline hover:text-primary">{groupTitle}</a></h2>
+              <p class="mt-1 text-xs text-muted">{positionText}</p>
+            </div>
             <ol class="flex flex-col gap-0.5">
               {siblingTopics.map((tp) => { const tt = displayTitle(tp.title, locale); return (
                 <li><a href={url.topic(locale, tp)} class="row-link !py-2 !px-2 text-sm justify-between" aria-current={tp.id === topic.id ? 'page' : undefined}>
@@ -100,5 +98,60 @@ const siblingTopics = category ? category.topicIds.map((id) => topicById.get(id)
       )}
     </div>
   </div>
+  <nav class="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 backdrop-blur-sm" style="padding-bottom: env(safe-area-inset-bottom)" aria-label={t('nav.contents')}>
+    <div class="container-x h-16 flex items-center gap-2">
+      {prev ? <a href={url.topic(locale, prev)} rel="prev" class="btn-icon shrink-0" aria-label={`${t('nav.prevTopic')}: ${prevLabel!.text}`}><Icon name="arrow-prev" size={18} /></a> : <span class="w-10 shrink-0"></span>}
+      <button type="button" data-toc-open class="flex-1 min-w-0 flex items-center gap-2.5 h-11 px-3 rounded-full bg-sunken text-start" aria-haspopup="dialog">
+        <Icon name="list" size={18} class="text-primary" />
+        <span class="min-w-0 flex-1 leading-tight">
+          <span class="block text-sm font-semibold text-ink truncate">{groupTitle}</span>
+          {siblingTopics.length > 1 && <span class="block text-xs text-muted">{positionText}</span>}
+        </span>
+      </button>
+      {next ? <a href={url.topic(locale, next)} rel="next" class="btn-icon shrink-0" aria-label={`${t('nav.nextTopic')}: ${nextLabel!.text}`}><Icon name="arrow-next" size={18} /></a> : <span class="w-10 shrink-0"></span>}
+    </div>
+  </nav>
+
+  <dialog class="qe-sheet" data-toc aria-labelledby="sheet-title">
+    <div class="flex items-start gap-3 p-4 border-b border-line">
+      <div class="min-w-0 flex-1">
+        <a href={chapterAnchor} class="flex items-center gap-2 text-xs text-muted no-underline"><span class="num-tile !w-5 !h-5 !text-[0.65rem] !rounded-md">{chapter.id}</span><span class="line-clamp-1">{cTitle}</span></a>
+        <h2 id="sheet-title" class="mt-2 font-semibold leading-snug"><a href={groupHref} class="text-ink no-underline">{groupTitle}</a></h2>
+      </div>
+      <button type="button" data-toc-close class="btn-icon shrink-0" aria-label={t('nav.close')}><Icon name="close" size={18} /></button>
+    </div>
+    <ol class="relative flex flex-col gap-0.5 p-2 overflow-auto">
+      {siblingTopics.map((tp) => { const tt = displayTitle(tp.title, locale); return (
+        <li><a href={url.topic(locale, tp)} class="row-link !py-2.5 !px-2.5 text-[0.95rem] justify-between" aria-current={tp.id === topic.id ? 'page' : undefined}>
+          <span class="min-w-0" lang={tt.fallback ? tt.lang : undefined}>{tt.text}</span>
+          <span class="text-xs text-muted tabular-nums shrink-0">{tp.verses.length}</span>
+        </a></li>
+      ); })}
+    </ol>
+    <div class="p-3 border-t border-line">
+      <a href={chapterAnchor} class="btn-outline w-full justify-center">{t('chapter.whole')}</a>
+    </div>
+  </dialog>
+
+  <div hidden data-last={JSON.stringify({ href: url.topic(locale, topic), title: title.text, group: groupTitle })} data-locale={locale}></div>
   <VerseActions />
 </Base>
+
+<script>
+  const centerIn = (el: Element | null | undefined) => {
+    const box = el?.closest<HTMLElement>('.overflow-auto');
+    if (el instanceof HTMLElement && box) box.scrollTop = el.offsetTop - box.clientHeight / 2 + el.offsetHeight / 2;
+  };
+  const sheet = document.querySelector<HTMLDialogElement>('dialog[data-toc]');
+  document.querySelector('[data-toc-open]')?.addEventListener('click', () => {
+    sheet?.showModal();
+    centerIn(sheet?.querySelector('[aria-current="page"]'));
+  });
+  sheet?.querySelector('[data-toc-close]')?.addEventListener('click', () => sheet.close());
+  sheet?.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
+  // Remember the last topic read (this device only) for "Continue reading" on the home page.
+  const last = document.querySelector<HTMLElement>('[data-last]');
+  try { if (last) localStorage.setItem(`qe-last-${last.dataset.locale}`, last.dataset.last!); } catch {}
+  // Desktop: keep the current topic visible in the sticky list.
+  centerIn(document.querySelector('aside [aria-current="page"]'));
+</script>

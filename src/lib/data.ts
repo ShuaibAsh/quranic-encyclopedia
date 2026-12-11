@@ -67,9 +67,25 @@ export function chapterPreview(c: Chapter, locale: Locale, max = 3): string[] {
 
 /** Chapter title: verified title from config, otherwise "Chapter N" (never invented). */
 export function chapterTitle(c: Chapter, locale: Locale): { text: string; pending: boolean } {
-  const own = c.titleVerified ? localTitle(c.title, locale) : null;
-  if (own) return { text: own, pending: false };
+  if (c.titleVerified) {
+    // Verified titles exist in en/ar (printed English edition); Urdu falls back to the Arabic title.
+    const own = localTitle(c.title, locale) ?? (locale === 'ur' ? c.title.ar : null) ?? c.title.en ?? c.title.ar;
+    if (own) return { text: own, pending: false };
+  }
   return { text: `${useT(locale).t('chapter.word')} ${c.id}`, pending: true };
+}
+
+/** Verified chapter title only (null while pending) — use where a "Chapter N" label adds nothing. */
+export function verifiedChapterTitle(c: Chapter, locale: Locale): string | null {
+  const t = chapterTitle(c, locale);
+  return t.pending ? null : t.text;
+}
+
+/** What a chapter contains, as real titled links: its categories, or its topics for full chapters. */
+export function chapterChildren(c: Chapter, locale: Locale) {
+  return c.categoryIds.length
+    ? c.categoryIds.map((id) => { const g = categoryById.get(id)!; return { kind: 'category' as const, href: url.category(locale, g), title: displayTitle(g.title, locale), alt: g.title.ar, count: g.topicIds.length }; })
+    : c.directTopicIds.map((id) => { const tp = topicById.get(id)!; return { kind: 'topic' as const, href: url.topic(locale, tp), title: displayTitle(tp.title, locale), alt: tp.title.ar, count: tp.verses.length }; });
 }
 
 /** All locale × item combinations for getStaticPaths. */

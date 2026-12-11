@@ -1,6 +1,6 @@
 ---
 /** Small stroke icons (one weight). Directional icons mirror in RTL. */
-interface Props { name: 'arrow-next' | 'arrow-prev' | 'minus' | 'plus' | 'bookmark' | 'search'; size?: number; class?: string }
+interface Props { name: 'arrow-next' | 'arrow-prev' | 'minus' | 'plus' | 'bookmark' | 'search' | 'list' | 'close'; size?: number; class?: string }
 const { name, size = 14, class: cls } = Astro.props;
 const directional = name === 'arrow-next' || name === 'arrow-prev';
 ---
@@ -10,5 +10,7 @@ const directional = name === 'arrow-next' || name === 'arrow-prev';
   {name === 'minus' && <path d="M5 12h14" />}
   {name === 'plus' && <path d="M12 5v14M5 12h14" />}
   {name === 'bookmark' && <path d="M6 3h12v18l-6-4-6 4z" />}
+  {name === 'list' && <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />}
+  {name === 'close' && <path d="M6 6l12 12M18 6 6 18" />}
   {name === 'search' && <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>}
 </svg>

@@ -85,7 +85,7 @@ for (const { chapterNo, catNo, file, data } of files) {
       categoryIds: [],
       directTopicIds: [],
       topicCount: 0,
-      slug: slugify(t.en),
+      slug: slugify(t.verified ? t.en : ''),
     };
     chapters.set(chapterNo, chapter);
   }

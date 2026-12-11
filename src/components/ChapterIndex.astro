@@ -1,0 +1,48 @@
+---
+/**
+ * The book's own map: volumes → chapters (num, title, Arabic title, topic count).
+ * One component for Home, Browse and About so the reader always sees the same index.
+ * `selectable` adds data hooks used by the Browse page's chapter panel.
+ */
+import { chapterById, chapterTitle, url } from '../lib/data';
+import { VOLUMES } from '../config/about';
+import { useT } from '../i18n/ui';
+import type { Locale } from '../i18n/config';
+
+interface Props { locale: Locale; withExtras?: boolean; selectable?: boolean; columns?: boolean; class?: string }
+const { locale, withExtras = false, selectable = false, columns = false, class: cls } = Astro.props;
+const { n } = useT(locale);
+const range = { en: (a: number, b: number) => `Chapters ${a}–${b}`, ur: (a: number, b: number) => `ابواب ${a}–${b}`, ar: (a: number, b: number) => `الأبواب ${a}–${b}` }[locale];
+const vols = VOLUMES.filter((v) => withExtras || v.chapters);
+---
+<ol class:list={[columns ? 'md:columns-2 gap-4 [&>li]:mb-4' : 'flex flex-col gap-3', cls]}>
+  {vols.map((v) => {
+    const list = v.chapters ? Array.from({ length: v.chapters[1] - v.chapters[0] + 1 }, (_, i) => chapterById.get(v.chapters![0] + i)!).filter(Boolean) : [];
+    return (
+      <li class="card p-3 md:p-4 break-inside-avoid">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-1.5 pb-2">
+          <span class="font-semibold text-sm">{v.label[locale]}</span>
+          <span class="text-xs text-muted">{v.chapters ? range(v.chapters[0], v.chapters[1]) : v.text![locale]}</span>
+        </div>
+        {list.length > 0 && (
+          <ul class="flex flex-col border-t border-line pt-1.5">
+            {list.map((ch) => {
+              const title = chapterTitle(ch, locale);
+              const alt = locale !== 'ar' && ch.titleVerified && ch.title.ar && ch.title.ar !== title.text ? ch.title.ar : null;
+              return (
+                <li><a href={url.chapter(locale, ch)} class="row-link !px-1.5 !py-2 !gap-3 items-start" data-ch={selectable ? ch.id : undefined}>
+                  <span class="num-tile !w-7 !h-7 !text-[0.75rem] !rounded-lg shrink-0">{ch.id}</span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block font-medium leading-snug">{title.text}</span>
+                    {alt && <span class="block t-ar text-muted text-[0.95rem] ltr:text-left" style="line-height:1.6" lang="ar">{alt}</span>}
+                  </span>
+                  <span class="text-xs text-muted tabular-nums shrink-0 pt-1 whitespace-nowrap">{n('count.topics', ch.topicCount)}</span>
+                </a></li>
+              );
+            })}
+          </ul>
+        )}
+      </li>
+    );
+  })}
+</ol>

@@ -1,10 +1,16 @@
 ---
+/**
+ * Browse = the book's map. Left: volumes → chapters (same index as Home/About).
+ * Desktop: choosing a chapter shows its sections in a panel, without leaving the page.
+ * Mobile: a chapter opens the chapter page (full table of contents).
+ */
 import Base from '../../../layouts/Base.astro';
 import Breadcrumbs from '../../../components/Breadcrumbs.astro';
+import ChapterIndex from '../../../components/ChapterIndex.astro';
 import Icon from '../../../components/Icon.astro';
 import { LOCALE_CODES, type Locale } from '../../../i18n/config';
 import { useT } from '../../../i18n/ui';
-import { categoryById, chapterTitle, chapters, displayTitle, topicById, url } from '../../../lib/data';
+import { chapterChildren, chapterTitle, chapters, url } from '../../../lib/data';
 
 export function getStaticPaths() {
   return LOCALE_CODES.map((locale) => ({ params: { locale } }));
@@ -13,41 +19,74 @@ const locale = Astro.params.locale as Locale;
 const { t, n } = useT(locale);
 ---
 <Base locale={locale} path="chapters/" title={t('nav.browse')}>
-  <div class="container-x pt-6 md:pt-8 max-w-5xl">
+  <div class="container-x pt-6 md:pt-8 max-w-6xl">
     <Breadcrumbs items={[{ label: t('nav.home'), href: url.home(locale) }, { label: t('nav.browse') }]} />
     <h1 class="h-display text-[1.75rem] md:text-[2.4rem] mt-6">{t('home.explore')}</h1>
     <p class="text-muted mt-2 max-w-2xl">{t('home.exploreIntro')}</p>
 
-    <div class="mt-8 flex flex-col gap-3">
-      {chapters.map((c) => {
-        const title = chapterTitle(c, locale);
-        const children = c.categoryIds.length
-          ? c.categoryIds.map((id) => { const g = categoryById.get(id)!; return { href: url.category(locale, g), t: displayTitle(g.title, locale), count: g.topicIds.length }; })
-          : c.directTopicIds.map((id) => { const tp = topicById.get(id)!; return { href: url.topic(locale, tp), t: displayTitle(tp.title, locale), count: tp.verses.length }; });
-        return (
-          <details class="card overflow-hidden">
-            <summary class="flex items-center gap-4 p-4 md:px-5 hover:bg-sunken transition-colors">
-              <span class="num-tile">{c.id}</span>
-              <span class="flex-1 min-w-0">
-                <span class="block font-semibold">{title.text}</span>
-                <span class="block text-sm text-muted line-clamp-1">{children.slice(0, 3).map((x) => x.t.text).join(' · ')}</span>
-              </span>
-              <span class="count hidden sm:inline-flex">
-                {n('count.topics', c.topicCount)}
-              </span>
-              <svg class="chev text-muted shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
-            </summary>
-            <div class="px-4 md:px-5 pb-5 pt-1 border-t border-line">
-              <a href={url.chapter(locale, c)} class="inline-flex items-center mt-3 text-sm text-primary font-semibold no-underline hover:underline">{t('nav.open')} <Icon name="arrow-next" size={13} class="ms-1" /></a>
-              <ul class="mt-2 grid sm:grid-cols-2 gap-x-4">
-                {children.map((x) => (
-                  <li><a href={x.href} class="row-link !px-2 !py-2 text-[0.95rem] justify-between"><span lang={x.t.fallback ? x.t.lang : undefined}>{x.t.text}</span><span class="text-muted text-xs tabular-nums">{x.count}</span></a></li>
-                ))}
-              </ul>
-            </div>
-          </details>
-        );
-      })}
+    <div class="mt-8 grid gap-8 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] lg:gap-10" data-browse>
+      <ChapterIndex locale={locale} selectable />
+
+      <div class="hidden lg:block">
+        <div class="sticky top-24">
+          {chapters.map((c, i) => {
+            const title = chapterTitle(c, locale);
+            const alt = locale !== 'ar' && c.titleVerified && c.title.ar && c.title.ar !== title.text ? c.title.ar : null;
+            const kids = chapterChildren(c, locale);
+            return (
+              <section class="card overflow-hidden" data-panel={c.id} hidden={i !== 0} aria-labelledby={`panel-${c.id}`}>
+                <header class="p-5 border-b border-line flex items-start gap-4">
+                  <span class="num-tile !w-11 !h-11 !text-base !rounded-xl shrink-0">{c.id}</span>
+                  <div class="min-w-0 flex-1">
+                    <h2 id={`panel-${c.id}`} class="font-semibold text-xl leading-snug">{title.text}</h2>
+                    {alt && <p class="t-ar text-primary text-lg font-semibold ltr:text-left" style="line-height:1.7" lang="ar">{alt}</p>}
+                    <p class="mt-2 flex flex-wrap gap-2">
+                      {c.categoryIds.length > 0 && <span class="count">{n('count.categories', c.categoryIds.length)}</span>}
+                      <span class="count">{n('count.topics', c.topicCount)}</span>
+                    </p>
+                  </div>
+                  <a href={url.chapter(locale, c)} class="btn shrink-0">{t('chapter.whole')} <Icon name="arrow-next" /></a>
+                </header>
+                <ol class="p-2 max-h-[calc(100dvh-17rem)] overflow-auto scroll-fade">
+                  {kids.map((k, j) => (
+                    <li><a href={k.href} class="row-link !px-3 !py-2.5 !gap-3 items-start">
+                      {k.kind === 'category' && <span class="text-xs text-muted tabular-nums w-5 shrink-0 pt-1">{j + 1}</span>}
+                      <span class="min-w-0 flex-1">
+                        <span class:list={['block leading-snug', k.kind === 'category' && 'font-medium']} lang={k.title.fallback ? k.title.lang : undefined}>{k.title.text}</span>
+                        {locale !== 'ar' && k.alt && <span class="block t-ar text-muted text-[0.95rem] ltr:text-left" style="line-height:1.6" lang="ar">{k.alt}</span>}
+                      </span>
+                      <span class="text-xs text-muted tabular-nums shrink-0 pt-1">{k.kind === 'category' ? n('count.topics', k.count) : n('count.verses', k.count)}</span>
+                    </a></li>
+                  ))}
+                </ol>
+              </section>
+            );
+          })}
+        </div>
+      </div>
     </div>
   </div>
 </Base>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-browse]');
+  const wide = matchMedia('(min-width: 1024px)');
+  if (root) {
+    const rows = [...root.querySelectorAll<HTMLAnchorElement>('a[data-ch]')];
+    const panels = [...root.querySelectorAll<HTMLElement>('[data-panel]')];
+    const select = (id: string, push = false) => {
+      if (!panels.some((p) => p.dataset.panel === id)) id = '1';
+      panels.forEach((p) => (p.hidden = p.dataset.panel !== id));
+      rows.forEach((r) => (wide.matches && r.dataset.ch === id ? r.setAttribute('aria-current', 'true') : r.removeAttribute('aria-current')));
+      if (push) history.replaceState(null, '', `#ch-${id}`);
+    };
+    rows.forEach((r) => r.addEventListener('click', (e) => {
+      if (!wide.matches || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      select(r.dataset.ch!, true);
+    }));
+    const initial = () => select(location.hash.match(/^#ch-(\d+)$/)?.[1] ?? '1');
+    initial();
+    wide.addEventListener('change', initial);
+  }
+</script>

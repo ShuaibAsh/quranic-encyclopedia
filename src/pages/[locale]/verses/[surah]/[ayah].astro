@@ -5,7 +5,7 @@ import VerseActions from '../../../../components/VerseActions.astro';
 import { LOCALES, LOCALE_CODES, type Locale } from '../../../../i18n/config';
 import { useT } from '../../../../i18n/ui';
 import { site } from '../../../../config/site';
-import { categoryById, chapterById, chapterTitle, displayTitle, siblings, surahByNumber, topicById, url, verses } from '../../../../lib/data';
+import { categoryById, chapterById, chapterTitle, verifiedChapterTitle, displayTitle, siblings, surahByNumber, topicById, url, verses } from '../../../../lib/data';
 import PrevNext from '../../../../components/PrevNext.astro';
 import BookmarkButton from '../../../../components/BookmarkButton.astro';
 import type { Verse } from '../../../../schemas/processed';
@@ -26,7 +26,7 @@ const linked = verse.topicIds.map((id) => {
   const tp = topicById.get(id)!;
   const ch = chapterById.get(tp.chapterId)!;
   const cat = tp.categoryId ? categoryById.get(tp.categoryId)! : null;
-  return { tp, title: displayTitle(tp.title, locale), context: [chapterTitle(ch, locale).text, cat && displayTitle(cat.title, locale).text].filter(Boolean).join(' · ') };
+  return { tp, title: displayTitle(tp.title, locale), context: [cat ? verifiedChapterTitle(ch, locale) : chapterTitle(ch, locale).text, cat && displayTitle(cat.title, locale).text].filter(Boolean).join(' · ') };
 });
 const trLabel = (l: 'en' | 'ur') => site.translations[l].label;
 // Full-text index (Pagefind): a normalised copy used ONLY for matching; never displayed.

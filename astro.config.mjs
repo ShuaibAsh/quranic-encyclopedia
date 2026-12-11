@@ -9,6 +9,8 @@ const SITE_URL = process.env.SITE_URL;
 export default defineConfig({
   site: SITE_URL || 'http://localhost:4321',
   trailingSlash: 'always',
+  // Load the next page while the pointer hovers / the finger touches a link: navigation feels instant.
+  prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
   build: { format: 'directory', concurrency: 4 },
   vite: { plugins: [tailwindcss()] },
 });

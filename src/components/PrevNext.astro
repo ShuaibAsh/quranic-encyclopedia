@@ -3,15 +3,17 @@ import type { Locale } from '../i18n/config';
 import { useT } from '../i18n/ui';
 import Icon from './Icon.astro';
 interface Link { href: string; label: string; lang?: string }
-interface Props { locale: Locale; prev: Link | null; next: Link | null }
+interface Props { locale: Locale; prev: Link | null; next: Link | null; prevText?: string; nextText?: string }
 const { locale, prev, next } = Astro.props;
 const { t } = useT(locale);
+const prevText = Astro.props.prevText ?? t('nav.prev');
+const nextText = Astro.props.nextText ?? t('nav.next');
 ---
 <nav aria-label="Pagination" class="grid grid-cols-2 gap-3 mt-12 text-sm">
   <div>
     {prev && (
       <a href={prev.href} rel="prev" class="card h-full p-4 group">
-        <span class="text-muted text-xs flex items-center gap-1"><Icon name="arrow-prev" size={13} /> {t('nav.prev')}</span>
+        <span class="text-muted text-xs flex items-center gap-1"><Icon name="arrow-prev" size={13} /> {prevText}</span>
         <span class="block mt-1 font-medium text-ink group-hover:text-primary line-clamp-2" lang={prev.lang}>{prev.label}</span>
       </a>
     )}
@@ -19,7 +21,7 @@ const { t } = useT(locale);
   <div class="text-end">
     {next && (
       <a href={next.href} rel="next" class="card h-full p-4 group">
-        <span class="text-muted text-xs flex items-center gap-1 justify-end">{t('nav.next')} <Icon name="arrow-next" size={13} /></span>
+        <span class="text-muted text-xs flex items-center gap-1 justify-end">{nextText} <Icon name="arrow-next" size={13} /></span>
         <span class="block mt-1 font-medium text-ink group-hover:text-primary line-clamp-2" lang={next.lang}>{next.label}</span>
       </a>
     )}

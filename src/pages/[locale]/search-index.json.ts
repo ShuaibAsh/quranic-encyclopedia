@@ -4,7 +4,8 @@
  */
 import type { APIRoute } from 'astro';
 import { LOCALE_CODES, type Locale } from '../../i18n/config';
-import { categories, categoryById, chapterById, chapterTitle, chapters, displayTitle, topics, url, verses } from '../../lib/data';
+import { useT } from '../../i18n/ui';
+import { categories, categoryById, chapterById, chapterTitle, verifiedChapterTitle, chapters, displayTitle, topics, url, verses } from '../../lib/data';
 import { normalizeForSearch } from '../../lib/normalize';
 import type { Localised } from '../../schemas/processed';
 
@@ -22,7 +23,7 @@ export const GET: APIRoute = ({ params }) => {
     entries.push(['c', url.chapter(l, c), ct, '', keysOf(c.title, ct), c.topicCount]);
   }
   for (const g of categories) {
-    entries.push(['g', url.category(l, g), displayTitle(g.title, l).text, chapterTitle(chapterById.get(g.chapterId)!, l).text, keysOf(g.title), g.topicIds.length]);
+    entries.push(['g', url.category(l, g), displayTitle(g.title, l).text, (verifiedChapterTitle(chapterById.get(g.chapterId)!, l) ?? useT(l).n('count.topics', g.topicIds.length)), keysOf(g.title), g.topicIds.length]);
   }
   for (const t of topics) {
     const parent = t.categoryId ? displayTitle(categoryById.get(t.categoryId)!.title, l).text : chapterTitle(chapterById.get(t.chapterId)!, l).text;

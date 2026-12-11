@@ -4,7 +4,7 @@ import Breadcrumbs from '../../../components/Breadcrumbs.astro';
 import PrevNext from '../../../components/PrevNext.astro';
 import { CONTENT_TEXT_CLASS, LOCALES, LOCALE_CODES, type Locale } from '../../../i18n/config';
 import { useT } from '../../../i18n/ui';
-import { categories, chapterById, chapterTitle, displayTitle, siblings, topicById, url } from '../../../lib/data';
+import { categories, chapterById, chapterTitle, displayTitle, siblings, topicById, url, verifiedChapterTitle } from '../../../lib/data';
 import { idSlug } from '../../../lib/text';
 import type { Category } from '../../../schemas/processed';
 
@@ -22,11 +22,11 @@ const topicList = category.topicIds.map((id) => topicById.get(id)!);
 const altLang = LOCALES[locale].altTitleLang;
 const altTitle = category.title[altLang];
 ---
-<Base locale={locale} path={`categories/${idSlug(category.id, category.slug)}/`} title={title.text} description={`${cTitle} — ${title.text}`}>
+<Base locale={locale} path={`categories/${idSlug(category.id, category.slug)}/`} title={title.text} description={verifiedChapterTitle(chapter, locale) ? `${cTitle} — ${title.text}` : title.text}>
   <div class="container-x pt-6 md:pt-8 max-w-5xl">
     <Breadcrumbs items={[
       { label: t('nav.home'), href: url.home(locale) },
-      { label: cTitle, href: url.chapter(locale, chapter) },
+      verifiedChapterTitle(chapter, locale) ? { label: cTitle, href: url.chapter(locale, chapter) } : { label: t('nav.browse'), href: `${url.chapters(locale)}#ch-${chapter.id}` },
       { label: title.text },
     ]} />
     <header class="mt-6">
@@ -34,7 +34,7 @@ const altTitle = category.title[altLang];
       {altTitle && <p class:list={['mt-2', CONTENT_TEXT_CLASS[altLang], altLang === 'ar' ? 'text-2xl text-primary font-semibold leading-[1.7] ltr:text-left' : 'text-base text-muted']} lang={altLang}>{altTitle}</p>}
       <p class="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
         <span class="count">{n('count.topics', topicList.length)}</span>
-        <a href={url.chapter(locale, chapter)} class="hover:text-primary">{cTitle}</a>
+        {verifiedChapterTitle(chapter, locale) && <a href={url.chapter(locale, chapter)} class="hover:text-primary">{cTitle}</a>}
       </p>
     </header>
 

@@ -1,13 +1,19 @@
 ---
+/**
+ * Chapter = full table of contents. Every topic is one click away, grouped by
+ * section in the book's order, with a filter and a section index. No accordions:
+ * the reader sees the whole chapter and jumps straight to the verses.
+ */
 import Base from '../../../layouts/Base.astro';
 import Breadcrumbs from '../../../components/Breadcrumbs.astro';
 import PrevNext from '../../../components/PrevNext.astro';
 import Icon from '../../../components/Icon.astro';
-import { LOCALE_CODES, type Locale } from '../../../i18n/config';
+import { LOCALES, LOCALE_CODES, type Locale } from '../../../i18n/config';
 import { useT } from '../../../i18n/ui';
 import { categoryById, chapterTitle, chapters, displayTitle, siblings, topicById, url } from '../../../lib/data';
+import { normalizeForSearch } from '../../../lib/normalize';
 import { idSlug } from '../../../lib/text';
-import type { Chapter } from '../../../schemas/processed';
+import type { Chapter, Localised, Topic } from '../../../schemas/processed';
 
 export function getStaticPaths() {
   return LOCALE_CODES.flatMap((locale) => chapters.map((chapter) => ({ params: { locale, slug: idSlug(chapter.id, chapter.slug) }, props: { chapter } })));
@@ -20,15 +26,23 @@ const { prev, next } = siblings(chapters, chapter);
 const cats = chapter.categoryIds.map((id) => categoryById.get(id)!);
 const direct = chapter.directTopicIds.map((id) => topicById.get(id)!);
 const path = `chapters/${idSlug(chapter.id, chapter.slug)}/`;
+const altLang = LOCALES[locale].altTitleLang;
+const altChapter = chapter.titleVerified && altLang === 'ar' && chapter.title.ar !== title.text ? chapter.title.ar : null;
+const key = (l: Localised) => normalizeForSearch([l.en, l.ur, l.ar].filter(Boolean).join(' '));
+const groups: { id: string; href?: string; title?: ReturnType<typeof displayTitle>; alt?: string; q: string; topics: Topic[] }[] = cats.length
+  ? cats.map((g) => ({ id: `s-${g.id}`, href: url.category(locale, g), title: displayTitle(g.title, locale), alt: altLang === 'ar' ? g.title.ar : undefined, q: key(g.title), topics: g.topicIds.map((id) => topicById.get(id)!) }))
+  : [{ id: 's-direct', q: '', topics: direct }];
+const showFilter = chapter.topicCount > 8;
 ---
 <Base locale={locale} path={path} title={title.text} description={cats.slice(0, 4).map((g) => displayTitle(g.title, locale).text).join(' · ') || undefined}>
-  <div class="container-x pt-6 md:pt-8 max-w-5xl">
+  <div class="container-x pt-6 md:pt-8 max-w-6xl">
     <Breadcrumbs items={[{ label: t('nav.home'), href: url.home(locale) }, { label: t('nav.browse'), href: url.chapters(locale) }, { label: title.text }]} />
 
     <header class="mt-6 flex items-start gap-4">
       <span class="num-tile !w-12 !h-12 !text-lg !rounded-xl">{chapter.id}</span>
       <div class="min-w-0">
         <h1 class="h-display text-[1.75rem] md:text-[2.4rem]">{title.text}</h1>
+        {altChapter && <p class="mt-1 t-ar text-xl text-primary font-semibold ltr:text-left" style="line-height:1.7" lang="ar">{altChapter}</p>}
         {title.pending && <p class="mt-1 text-sm text-accent-text">{t('chapter.titlePending')}</p>}
         <p class="mt-2 flex flex-wrap gap-2">
           {cats.length > 0 && <span class="count">{n('count.categories', cats.length)}</span>}
@@ -37,44 +51,80 @@ const path = `chapters/${idSlug(chapter.id, chapter.slug)}/`;
       </div>
     </header>
 
-    {cats.length > 0 && (
-      <ol class="mt-8 flex flex-col gap-3">
-        {cats.map((g, i) => {
-          const gt = displayTitle(g.title, locale);
-          return (
-            <li>
-              <details class="card overflow-hidden" open={cats.length <= 3}>
-                <summary class="flex items-center gap-4 p-4 md:px-5 hover:bg-sunken transition-colors">
-                  <span class="text-sm text-muted tabular-nums w-6 shrink-0 text-center">{i + 1}</span>
-                  <span class="flex-1 min-w-0 font-semibold" lang={gt.fallback ? gt.lang : undefined}>{gt.text}</span>
-                  <span class="count">{n('count.topics', g.topicIds.length)}</span>
-                  <svg class="chev text-muted shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
-                </summary>
-                <div class="px-4 md:px-5 pb-5 pt-1 border-t border-line">
-                  <a href={url.category(locale, g)} class="inline-flex items-center mt-3 text-sm text-primary font-semibold no-underline hover:underline">{t('nav.open')} <Icon name="arrow-next" size={13} class="ms-1" /></a>
-                  <ul class="mt-2 grid sm:grid-cols-2 gap-x-4">
-                    {g.topicIds.map((id) => { const tp = topicById.get(id)!; const tt = displayTitle(tp.title, locale); return (
-                      <li><a href={url.topic(locale, tp)} class="row-link !px-2 !py-2 text-[0.95rem] justify-between"><span lang={tt.fallback ? tt.lang : undefined}>{tt.text}</span><span class="text-muted text-xs tabular-nums shrink-0">{tp.verses.length}</span></a></li>
-                    ); })}
-                  </ul>
-                </div>
-              </details>
-            </li>
-          );
-        })}
-      </ol>
-    )}
+    <div class:list={['mt-8 grid gap-8', cats.length > 1 && 'lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-10']}>
+      {cats.length > 1 && (
+        <aside class="hidden lg:block" aria-labelledby="toc-title">
+          <nav class="sticky top-24 card p-3 max-h-[calc(100dvh-7.5rem)] overflow-auto scroll-fade" aria-labelledby="toc-title">
+            <h2 id="toc-title" class="px-2 pt-1 pb-3 mb-1 border-b border-line font-semibold text-[0.95rem]">{t('chapter.sections')}</h2>
+            <ol class="flex flex-col gap-0.5">
+              {groups.map((g, i) => (
+                <li data-toc={g.id}><a href={`#${g.id}`} class="row-link !py-2 !px-2 text-sm !gap-2.5 items-start">
+                  <span class="text-xs text-muted tabular-nums w-5 shrink-0 pt-0.5">{i + 1}</span>
+                  <span class="min-w-0 flex-1" lang={g.title!.fallback ? g.title!.lang : undefined}>{g.title!.text}</span>
+                  <span class="text-xs text-muted tabular-nums shrink-0 pt-0.5">{g.topics.length}</span>
+                </a></li>
+              ))}
+            </ol>
+          </nav>
+        </aside>
+      )}
 
-    {direct.length > 0 && (
-      <section class="mt-8" aria-labelledby="direct-title">
-        <h2 id="direct-title" class="h-section mb-3">{t('chapter.directTopics')}</h2>
-        <ol class="card p-2 grid sm:grid-cols-2 gap-x-2">
-          {direct.map((tp) => { const tt = displayTitle(tp.title, locale); return (
-            <li><a href={url.topic(locale, tp)} class="row-link !py-2.5 justify-between"><span lang={tt.fallback ? tt.lang : undefined}>{tt.text}</span><span class="text-muted text-xs tabular-nums shrink-0">{n('count.verses', tp.verses.length)}</span></a></li>
-          ); })}
-        </ol>
-      </section>
-    )}
+      <div class="min-w-0" data-chapter-toc>
+        {(showFilter || cats.length > 1) && (
+          <div class="flex flex-wrap items-center gap-3 mb-6">
+            {showFilter && (
+              <label class="qe-field qe-field-sm !h-11 flex-1 min-w-[14rem]">
+                <span class="text-muted shrink-0"><Icon name="search" size={16} /></span>
+                <span class="sr-only">{t('chapter.filter')}</span>
+                <input type="search" data-filter class="flex-1 min-w-0 bg-transparent outline-none" placeholder={t('chapter.filter')} autocomplete="off" />
+              </label>
+            )}
+            {cats.length > 1 && (
+              <details class="lg:hidden relative" data-jump>
+                <summary class="btn-outline">{t('chapter.sections')} <span class="text-muted tabular-nums">{cats.length}</span></summary>
+                <ol class="absolute z-30 mt-2 end-0 w-[min(22rem,calc(100vw-2.5rem))] max-h-[60vh] overflow-auto card p-2 shadow-pop">
+                  {groups.map((g, i) => (
+                    <li><a href={`#${g.id}`} class="row-link !py-2 !px-2 text-sm !gap-2.5 items-start">
+                      <span class="text-xs text-muted tabular-nums w-5 shrink-0 pt-0.5">{i + 1}</span>
+                      <span class="min-w-0 flex-1">{g.title!.text}</span>
+                      <span class="text-xs text-muted tabular-nums shrink-0 pt-0.5">{g.topics.length}</span>
+                    </a></li>
+                  ))}
+                </ol>
+              </details>
+            )}
+          </div>
+        )}
+
+        <div class="flex flex-col gap-10">
+          {groups.map((g, i) => (
+            <section id={g.id} class="scroll-mt-24" data-section data-q={g.q} aria-labelledby={g.title ? `${g.id}-h` : undefined}>
+              {g.title && (
+                <header class="mb-3 flex items-start gap-3">
+                  <span class="num-tile !w-8 !h-8 !text-sm !rounded-lg mt-0.5">{i + 1}</span>
+                  <div class="min-w-0 flex-1">
+                    <h2 id={`${g.id}-h`} class="font-semibold text-lg leading-snug" lang={g.title.fallback ? g.title.lang : undefined}>
+                      <a href={g.href} class="text-ink no-underline hover:text-primary">{g.title.text}</a>
+                    </h2>
+                    {g.alt && <p class="t-ar text-muted text-[1.05rem] ltr:text-left" style="line-height:1.7" lang="ar">{g.alt}</p>}
+                  </div>
+                  <span class="count shrink-0 mt-1">{n('count.topics', g.topics.length)}</span>
+                </header>
+              )}
+              <ol class="card p-1.5 flex flex-col">
+                {g.topics.map((tp) => { const tt = displayTitle(tp.title, locale); return (
+                  <li data-q={key(tp.title)}><a href={url.topic(locale, tp)} class="row-link !px-3 !py-2.5 justify-between">
+                    <span class="min-w-0" lang={tt.fallback ? tt.lang : undefined}>{tt.text}</span>
+                    <span class="text-xs text-muted tabular-nums shrink-0">{n('count.verses', tp.verses.length)}</span>
+                  </a></li>
+                ); })}
+              </ol>
+            </section>
+          ))}
+        </div>
+        <p data-none hidden class="panel p-5 text-sm text-muted">{t('chapter.noMatch')}</p>
+      </div>
+    </div>
 
     <PrevNext
       locale={locale}
@@ -83,3 +133,46 @@ const path = `chapters/${idSlug(chapter.id, chapter.slug)}/`;
     />
   </div>
 </Base>
+
+<script>
+  import { normalizeForSearch } from '../../../lib/normalize';
+  const centerIn = (el: Element | null | undefined) => {
+    const box = el?.closest<HTMLElement>('.overflow-auto');
+    if (el instanceof HTMLElement && box) box.scrollTop = el.offsetTop - box.clientHeight / 2 + el.offsetHeight / 2;
+  };
+  const root = document.querySelector<HTMLElement>('[data-chapter-toc]');
+  if (root) {
+    const input = root.querySelector<HTMLInputElement>('[data-filter]');
+    const sections = [...root.querySelectorAll<HTMLElement>('[data-section]')];
+    const none = root.querySelector<HTMLElement>('[data-none]');
+    input?.addEventListener('input', () => {
+      const q = normalizeForSearch(input.value);
+      let any = false;
+      for (const s of sections) {
+        const secHit = q !== '' && (s.dataset.q ?? '').includes(q);
+        let shown = 0;
+        for (const li of s.querySelectorAll<HTMLElement>('li[data-q]')) {
+          const hit = !q || secHit || (li.dataset.q ?? '').includes(q);
+          li.hidden = !hit; if (hit) shown++;
+        }
+        s.hidden = shown === 0; if (shown) any = true;
+        document.querySelector<HTMLElement>(`[data-toc="${s.id}"]`)?.toggleAttribute('hidden', shown === 0);
+      }
+      if (none) none.hidden = any;
+    });
+    // Close the mobile section menu after a jump.
+    root.querySelectorAll<HTMLAnchorElement>('[data-jump] a').forEach((a) => a.addEventListener('click', () => a.closest('details')?.removeAttribute('open')));
+    // Highlight the section in view in the desktop index.
+    const links = new Map(sections.map((s) => [s.id, document.querySelector<HTMLElement>(`[data-toc="${s.id}"] a`)]));
+    if (links.size > 1 && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => {
+        for (const e of entries) if (e.isIntersecting) {
+          links.forEach((a) => a?.removeAttribute('aria-current'));
+          const a = links.get(e.target.id); a?.setAttribute('aria-current', 'true');
+          centerIn(a?.closest('li'));
+        }
+      }, { rootMargin: '-30% 0px -60% 0px' });
+      sections.forEach((s) => io.observe(s));
+    }
+  }
+</script>

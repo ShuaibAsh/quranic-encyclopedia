@@ -27,3 +27,7 @@ The project owner is a member of Minhaj-ul-Quran. Talk to them in **French**; co
 
 Astro (static) + Tailwind v4 + TypeScript strict. Locales in `src/i18n/config.ts` (en, ur, ar). Full-text verse search via Pagefind (`npm run build` runs it).
 URLs: `/{locale}/chapters|categories|topics/{id}-{slug}/`, `/{locale}/verses/{surah}/{ayah}/`. IDs are the stable source IDs.
+
+## UI vocabulary
+
+Three levels, same words everywhere: **Chapter** (باب) → **Section** (فصل; `category` in code and URLs) → **Topic** (موضوع). Do not introduce "subject", "theme" or "category" in visible text.

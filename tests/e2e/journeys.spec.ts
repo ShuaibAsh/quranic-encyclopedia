@@ -2,16 +2,43 @@ import { expect, test } from '@playwright/test';
 
 const TOPIC = '/en/topics/1015-prophet-ibrahims-abrahams-call-to-perform-the-hajj/';
 
-test('1. home → chapter → category → topic (en)', async ({ page }) => {
+test('1. home → chapter → topic in one click, and via a section (en)', async ({ page }) => {
   await page.goto('/en/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Discover the Qur’an by Topic');
   await page.locator('a[href^="/en/chapters/1"]').first().click();
-  await expect(page).toHaveURL(/\/en\/chapters\/1\/$/);
-  await page.locator('main details summary').first().click();
-  await page.locator('details[open] a[href^="/en/categories/"]').first().click();
+  await expect(page).toHaveURL(/\/en\/chapters\/1-belief-in-god\/$/);
+  // Every topic of the chapter is listed: straight to the verses.
+  await page.locator('[data-section] a[href^="/en/topics/"]').first().click();
+  await expect(page).toHaveURL(/\/en\/topics\//);
+  await expect(page.locator('.verse').first()).toBeVisible();
+  // Back to the chapter, then through a section page.
+  await page.goBack();
+  await page.locator('[data-section] h2 a[href^="/en/categories/"]').first().click();
   await expect(page).toHaveURL(/\/en\/categories\//);
   await page.locator('ol a[href^="/en/topics/"]').first().click();
-  await expect(page).toHaveURL(/\/en\/topics\//);
+  await expect(page.locator('.verse').first()).toBeVisible();
+});
+
+test('1b. chapter filter narrows the topics (en)', async ({ page }) => {
+  await page.goto('/en/chapters/1-belief-in-god/');
+  const rows = page.locator('[data-section] li:visible');
+  const before = await rows.count();
+  await page.locator('[data-filter]').fill('repentance');
+  await expect.poll(() => rows.count()).toBeLessThan(before);
+  await expect(rows.first()).toBeVisible();
+  await page.locator('[data-filter]').fill('zzzzqqq');
+  await expect(page.locator('[data-none]')).toBeVisible();
+});
+
+test('1c. topic: next topic and contents sheet (mobile)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(TOPIC);
+  await page.locator('[data-toc-open]').click();
+  await expect(page.locator('dialog[data-toc]')).toBeVisible();
+  await expect(page.locator('dialog[data-toc] [aria-current="page"]')).toBeVisible();
+  await page.locator('[data-toc-close]').click();
+  await page.locator('nav a[rel="next"]').first().click();
+  await expect(page).not.toHaveURL(TOPIC);
   await expect(page.locator('.verse').first()).toBeVisible();
 });
 
