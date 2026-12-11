@@ -17,6 +17,7 @@ The project owner is a member of Minhaj-ul-Quran. Talk to them in **French**; co
 
 - Do not deploy publicly, buy a domain, or use paid services without explicit approval.
 - `site.publicRelease` stays `false` (noindex + robots disallow) until approved.
+- Development preview (approved by the owner, 2026-12-11): public GitHub Pages at https://shuaibash.github.io, deployed with `scripts/deploy-pages.sh` (builds locally, force-pushes `dist/` to `ShuaibAsh/ShuaibAsh.github.io`). Code repo: `ShuaibAsh/quranic-encyclopedia` (public). Deploy only when the owner asks.
 - `data/raw/` and `data/processed/` are git-ignored; keep them out of any public repository.
 
 ## Commands
