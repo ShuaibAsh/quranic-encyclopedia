@@ -1,0 +1,152 @@
+---
+/**
+ * One letter of the word index: every headword in the book's order, its Urdu meaning (the author's),
+ * how often it occurs, and each verse with the word marked. Verse text comes from the source data,
+ * untouched: the word is only wrapped in <mark>. Verses not in the data are shown by reference alone.
+ */
+import Base from '../../../layouts/Base.astro';
+import Breadcrumbs from '../../../components/Breadcrumbs.astro';
+import Icon from '../../../components/Icon.astro';
+import { LOCALES, LOCALE_CODES, type Locale } from '../../../i18n/config';
+import { useT } from '../../../i18n/ui';
+import { displayTitle, surahByNumber, topicById, url, verseByKey, wordLetters } from '../../../lib/data';
+import { normalizeForSearch } from '../../../lib/normalize';
+import type { WordLetter } from '../../../schemas/processed';
+
+export function getStaticPaths() {
+  return LOCALE_CODES.flatMap((locale) => wordLetters.map((letter) => ({ params: { locale, letter: String(letter.number) }, props: { letter } })));
+}
+const locale = Astro.params.locale as Locale;
+const { letter } = Astro.props as { letter: WordLetter };
+const { t } = useT(locale);
+const trLang = LOCALES[locale].translation;
+const occurrences = letter.entries.reduce((s, e) => s + e.count, 0);
+
+const dropAlif = (s: string) => s.replace(/ا/g, '');
+/** Split verse text keeping every character; flag the tokens that are the headword (or a variant of it). */
+function marked(text: string, rasm: string) {
+  const key = normalizeForSearch(rasm);
+  const loose = dropAlif(key.replace(/^ال/, ''));
+  return text.split(/(\s+)/).map((part) => {
+    const n = normalizeForSearch(part);
+    return { part, hit: !!n && (n === key || dropAlif(n).includes(loose)) };
+  });
+}
+
+const entries = letter.entries.map((e) => {
+  const seen = new Map<string, number>();
+  for (const r of e.refs) seen.set(r.key, (seen.get(r.key) ?? 0) + 1);
+  const verses = [...seen].map(([key, times]) => {
+    const v = verseByKey.get(key);
+    const [s, a] = key.split(':').map(Number);
+    const surah = surahByNumber.get(s!);
+    const topics = (v?.topicIds ?? []).map((id) => topicById.get(id)!).filter(Boolean);
+    return {
+      key, times, ayah: a, surah,
+      parts: v?.arabic ? marked(v.arabic, e.rasm) : null,
+      tr: v && trLang ? v.translations[trLang] ?? null : null,
+      topics: topics.slice(0, 3).map((tp) => ({ href: url.topic(locale, tp), title: displayTitle(tp.title, locale) })),
+      more: Math.max(0, topics.length - 3),
+    };
+  });
+  const q = [e.rasm, e.word ?? '', e.meaning.ur ?? ''].map(normalizeForSearch).join(' ');
+  return { ...e, verses, q };
+});
+---
+<Base locale={locale} path={`words/${letter.number}/`} title={`${letter.title} — ${t('words.title')}`} description={t('words.intro')}>
+  <div class="container-x pt-6 md:pt-8 max-w-4xl">
+    <Breadcrumbs items={[{ label: t('nav.home'), href: url.home(locale) }, { label: t('nav.words'), href: url.words(locale) }, { label: letter.title, lang: 'ar' }]} />
+
+    <header class="mt-6 flex items-start gap-4">
+      <span class="num-tile !w-16 !h-16 !rounded-2xl t-ar !text-[2.4rem] !font-normal" lang="ar">{letter.char}</span>
+      <div class="min-w-0">
+        <h1 class="h-display t-ar text-[2rem] md:text-[2.5rem]" lang="ar" style="line-height:1.5">{letter.title}</h1>
+        <p class="mt-1 flex flex-wrap gap-2"><span class="count">{t('words.summary', { w: letter.entries.length, o: occurrences })}</span></p>
+      </div>
+    </header>
+    <p class="mt-4 text-sm text-muted max-w-2xl">{t('words.pilot', { c: letter.char, v: letter.source.volume, a: letter.source.pageStart, b: letter.source.pageEnd })} {t('words.headwordNote')}</p>
+
+    <div class="sticky top-[4.25rem] z-20 -mx-2 px-2 py-3 mt-4 bg-[var(--c-bg)]/90 backdrop-blur">
+      <label class="qe-field qe-field-sm !h-11">
+        <span class="text-muted shrink-0"><Icon name="search" size={16} /></span>
+        <span class="sr-only">{t('words.filter')}</span>
+        <input type="search" data-word-filter class="flex-1 min-w-0 bg-transparent outline-none" placeholder={t('words.filter')} autocomplete="off" />
+      </label>
+    </div>
+
+    <ol class="mt-2 flex flex-col gap-2.5" data-words>
+      {entries.map((e) => (
+        <li id={`w-${e.n}`} class="scroll-mt-32" data-q={e.q}>
+          <details class="card word overflow-hidden">
+            <summary class="flex items-center gap-4 p-4 md:px-5 cursor-pointer select-none">
+              <span class="word-head t-ar shrink-0" lang="ar">{e.word ?? e.rasm}</span>
+              <span class="t-ur min-w-0 text-[1.02rem] leading-[1.9] text-ink/85" lang="ur" dir="rtl">{e.meaning.ur}</span>
+              <span class="flex-1"></span>
+              <span class="count shrink-0" title={t('words.timesLabel', { n: e.count })}>{t('words.times', { n: e.count })}</span>
+              <svg class="chev text-muted shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+            </summary>
+            <ol class="border-t border-line divide-y divide-line">
+              {e.verses.map((v) => (
+                <li class="px-4 md:px-5 py-4">
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                    {v.parts
+                      ? <a href={url.verse(locale, v.key)} class="ref-pill"><span dir="ltr">{v.key}</span></a>
+                      : <span class="ref-pill !bg-transparent !text-muted border border-line"><span dir="ltr">{v.key}</span></span>}
+                    {v.surah && <span class="text-muted"><span class="t-ar" lang="ar">{v.surah.nameAr}</span>{locale === 'en' && <span class="ms-1">· {v.surah.nameEn}</span>}</span>}
+                    {v.times > 1 && <span class="chip">{t('words.times', { n: v.times })}</span>}
+                  </div>
+                  {v.parts
+                    ? <p class="quran word-verse mt-2 text-ink" lang="ar">{v.parts.map((p) => (p.hit ? <mark>{p.part}</mark> : p.part))}</p>
+                    : <p class="mt-2 text-sm text-muted">{t('words.notInData')}</p>}
+                  {v.tr && <p class:list={['translation mt-2 text-[0.92rem] text-muted leading-relaxed', trLang === 'ur' && 'text-[1rem]']} lang={trLang!}>{v.tr}</p>}
+                  {v.parts && (
+                    <p class="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm">
+                      <span class="text-muted">{t('words.inTopics')}</span>
+                      {v.topics.length === 0 && <span class="text-muted">{t('words.noTopics')}</span>}
+                      {v.topics.map((tp) => <a href={tp.href} class="chip !text-[0.8rem] !text-primary hover:!border-primary no-underline" lang={tp.title.fallback ? tp.title.lang : undefined}>{tp.title.text}</a>)}
+                      {v.more > 0 && <a href={url.verse(locale, v.key)} class="text-primary text-[0.8rem]">+{v.more}</a>}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ol>
+            <p class="px-4 md:px-5 py-2 text-xs text-muted border-t border-line">{t('words.page', { p: e.page })}</p>
+          </details>
+        </li>
+      ))}
+    </ol>
+    <p class="mt-6 text-muted hidden" data-word-empty>{t('words.noMatch')}</p>
+  </div>
+</Base>
+
+<style>
+  .word-head { font-family: var(--f-quran); font-size: 1.7rem; line-height: 1.6; color: var(--c-primary); min-width: 5.5rem; text-align: start; }
+  .word summary:hover .word-head { color: var(--c-ink); }
+  .word[open] > summary { background: var(--c-sunken); }
+  .word-verse { font-size: calc(var(--quran-size) * 0.82); line-height: 2.1; }
+  .word-verse mark { background: color-mix(in srgb, var(--c-accent) 28%, transparent); color: inherit; border-radius: 4px; padding-inline: 2px; }
+</style>
+
+<script>
+  import { normalizeForSearch } from '../../../lib/normalize';
+  const input = document.querySelector<HTMLInputElement>('[data-word-filter]');
+  const items = [...document.querySelectorAll<HTMLElement>('[data-words] > li')];
+  const empty = document.querySelector<HTMLElement>('[data-word-empty]');
+  input?.addEventListener('input', () => {
+    const q = normalizeForSearch(input.value);
+    let shown = 0;
+    for (const li of items) {
+      const ok = !q || li.dataset.q!.includes(q);
+      li.hidden = !ok;
+      if (ok) shown++;
+    }
+    empty?.classList.toggle('hidden', shown > 0);
+  });
+  // Open the entry named in the URL (#w-12).
+  const openFromHash = () => {
+    const target = /^#w-\d+$/.test(location.hash) ? document.querySelector<HTMLDetailsElement>(`${location.hash} details`) : null;
+    if (target) target.open = true;
+  };
+  openFromHash();
+  addEventListener('hashchange', openFromHash);
+</script>

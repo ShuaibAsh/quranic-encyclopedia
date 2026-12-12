@@ -115,3 +115,32 @@ export type Topic = z.infer<typeof TopicSchema>;
 export type Verse = z.infer<typeof VerseSchema>;
 export type Surah = z.infer<typeof SurahSchema>;
 export type Dataset = z.infer<typeof DatasetSchema>;
+
+/**
+ * Word index (al-Fihris al-Jāmiʿ li-Alfāẓ al-Qurʾān, vols 6–8 of the Urdu edition), letter by letter.
+ * `word` is the headword as written in the source verse text (null when none of its verses is in the source).
+ * Ref status: 'verified' = the word is in the source verse; 'variant' = a spelling/prefix variant of it is;
+ * 'unchecked' = verse not in the source; 'notfound' = verse present but the word was not found (to review).
+ */
+export const WordRefSchema = z.object({ key: VerseKeySchema, status: z.enum(['verified', 'variant', 'unchecked', 'notfound']) });
+export const WordEntrySchema = z.object({
+  n: z.number().int().positive(),
+  page: z.number().int(),
+  rasm: z.string().min(1),
+  word: z.string().min(1).nullable(),
+  count: z.number().int().positive(),
+  meaning: LocalisedSchema,
+  refs: z.array(WordRefSchema),
+});
+export const WordLetterSchema = z.object({
+  number: z.number().int().positive(),
+  char: z.string().min(1),
+  title: z.string().min(1),
+  source: z.object({ edition: z.literal('ur'), volume: z.number().int(), pageStart: z.number().int(), pageEnd: z.number().int() }),
+  entries: z.array(WordEntrySchema),
+});
+export const WordIndexSchema = z.object({ letters: z.array(WordLetterSchema) });
+export type WordRef = z.infer<typeof WordRefSchema>;
+export type WordEntry = z.infer<typeof WordEntrySchema>;
+export type WordLetter = z.infer<typeof WordLetterSchema>;
+export type WordIndex = z.infer<typeof WordIndexSchema>;

@@ -26,10 +26,11 @@ const desc = description ?? t('home.subtitle');
 const base = Astro.site!;
 const hrefFor = (l: Locale) => new URL(withBase(`/${l}/${path}`), base).href;
 const year = new Date().getFullYear();
-const section = path.startsWith('chapters') || path.startsWith('categories') || path.startsWith('topics') ? 'browse' : path.startsWith('search') ? 'search' : path.startsWith('bookmarks') ? 'bookmarks' : path.startsWith('about') ? 'about' : path === '' ? 'home' : 'other';
+const section = path.startsWith('chapters') || path.startsWith('categories') || path.startsWith('topics') ? 'browse' : path.startsWith('search') ? 'search' : path.startsWith('bookmarks') ? 'bookmarks' : path.startsWith('about') ? 'about' : path.startsWith('words') ? 'words' : path === '' ? 'home' : 'other';
 const showHeaderSearch = section !== 'home' && section !== 'search';
 const navItems = [
   { key: 'browse', href: url.chapters(locale), label: t('nav.browse') },
+  { key: 'words', href: url.words(locale), label: t('nav.words') },
   { key: 'bookmarks', href: withBase(`/${locale}/bookmarks/`), label: t('bookmarks.title') },
   { key: 'about', href: url.about(locale), label: t('nav.about') },
 ];
@@ -131,6 +132,7 @@ const navItems = [
           <nav aria-label={t('nav.menu')} class="absolute end-0 mt-2 w-60 card p-2 flex flex-col gap-0.5" style="box-shadow:var(--shadow-pop)">
             <a class="row-link" href={url.home(locale)} aria-current={section === 'home' ? 'page' : undefined}>{t('nav.home')}</a>
             <a class="row-link" href={url.chapters(locale)} aria-current={section === 'browse' ? 'page' : undefined}>{t('nav.browse')}</a>
+            <a class="row-link" href={url.words(locale)} aria-current={section === 'words' ? 'page' : undefined}>{t('nav.words')}</a>
             <a class="row-link" href={url.search(locale)} aria-current={section === 'search' ? 'page' : undefined}>{t('nav.search')}</a>
             <a class="row-link" href={withBase(`/${locale}/bookmarks/`)} aria-current={section === 'bookmarks' ? 'page' : undefined}>{t('bookmarks.title')}</a>
             <a class="row-link" href={url.about(locale)} aria-current={section === 'about' ? 'page' : undefined}>{t('nav.about')}</a>
@@ -156,6 +158,7 @@ const navItems = [
         </div>
         <nav aria-label={t('nav.browse')} class="flex flex-col gap-2">
           <a class="hover:text-ink" href={url.chapters(locale)}>{t('nav.browse')}</a>
+          <a class="hover:text-ink" href={url.words(locale)}>{t('nav.words')}</a>
           <a class="hover:text-ink" href={url.search(locale)}>{t('nav.search')}</a>
           <a class="hover:text-ink" href={withBase(`/${locale}/bookmarks/`)}>{t('bookmarks.title')}</a>
           <a class="hover:text-ink" href={url.about(locale)}>{t('nav.about')}</a>

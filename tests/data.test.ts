@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadDataset } from '../src/lib/load-data.ts';
 import { normalizeForSearch } from '../src/lib/normalize.ts';
@@ -73,6 +73,31 @@ describe('content preservation against the raw source', () => {
         const added = new Set(tp.added?.verses ?? []);
         expect(tp.verses.filter((k) => !added.has(k))).toEqual(t.references.map((r) => `${r.sura_no}:${r.ayat_no}`));
       }
+    }
+  });
+});
+
+describe('word index', () => {
+  const file = join(ROOT, 'data/processed/word-index.json');
+  const index: { letters: { entries: { rasm: string; word: string | null; count: number; refs: { key: string; status: string }[] }[] }[] } =
+    existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { letters: [] };
+  const entries = index.letters.flatMap((l) => l.entries);
+
+  it('each headword has as many references as its printed count, all valid verses found in the source', () => {
+    for (const e of entries) {
+      expect(e.refs.length, e.rasm).toBe(e.count);
+      for (const r of e.refs) {
+        const [s, a] = r.key.split(':').map(Number);
+        expect(isValidVerse(s!, a!), r.key).toBe(true);
+        expect(r.status, `${e.rasm} ${r.key}`).not.toBe('notfound');
+      }
+    }
+  });
+
+  it('displayed headwords are taken byte-for-byte from a cited verse (pause marks aside)', () => {
+    for (const e of entries.filter((x) => x.word)) {
+      const texts = e.refs.map((r) => verseByKey.get(r.key)?.arabic ?? '').map((t) => t.replace(/[\u06D6-\u06DC]/g, ''));
+      expect(texts.some((t) => t.split(/\s+/).includes(e.word!)), e.rasm).toBe(true);
     }
   });
 });

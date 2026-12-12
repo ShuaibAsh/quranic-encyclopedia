@@ -1,10 +1,10 @@
 /**
  * Build-time data access for pages. Loaded once per build process.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { withBase } from './base';
 import { join } from 'node:path';
-import type { Category, Chapter, Dataset, Localised, Surah, Topic, Verse } from '../schemas/processed.ts';
+import type { Category, Chapter, Dataset, Localised, Surah, Topic, Verse, WordIndex, WordLetter } from '../schemas/processed.ts';
 import { LOCALES, type Locale } from '../i18n/config.ts';
 import { idSlug } from './text.ts';
 import { useT } from '../i18n/ui.ts';
@@ -12,6 +12,12 @@ import { useT } from '../i18n/ui.ts';
 const dir = join(process.cwd(), 'data/processed');
 const dataset = JSON.parse(readFileSync(join(dir, 'dataset.json'), 'utf8')) as Dataset;
 const verseList = JSON.parse(readFileSync(join(dir, 'verses.json'), 'utf8')) as Verse[];
+const wordIndexFile = join(dir, 'word-index.json');
+const wordIndex: WordIndex = existsSync(wordIndexFile) ? JSON.parse(readFileSync(wordIndexFile, 'utf8')) : { letters: [] };
+/** Letters of the word index that have been transcribed so far. */
+export const wordLetters: WordLetter[] = wordIndex.letters;
+/** The 28 letters of the index, in the book's order (al-Fihris al-Jāmiʿ, vols 6–8). */
+export const ARABIC_LETTERS = ['ا', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د', 'ذ', 'ر', 'ز', 'س', 'ش', 'ص', 'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ق', 'ك', 'ل', 'م', 'ن', 'ه', 'و', 'ي'];
 
 export const meta = dataset.meta;
 export const chapters: Chapter[] = dataset.chapters;
@@ -49,6 +55,8 @@ export const url = {
   chapter: (l: Locale, c: Chapter) => withBase(`/${l}/chapters/${idSlug(c.id, c.slug)}/`),
   category: (l: Locale, c: Category) => withBase(`/${l}/categories/${idSlug(c.id, c.slug)}/`),
   topic: (l: Locale, t: Topic) => withBase(`/${l}/topics/${idSlug(t.id, t.slug)}/`),
+  words: (l: Locale) => withBase(`/${l}/words/`),
+  wordLetter: (l: Locale, n: number) => withBase(`/${l}/words/${n}/`),
   verse: (l: Locale, key: string) => withBase(`/${l}/verses/${key.replace(':', '/')}/`),
 };
 

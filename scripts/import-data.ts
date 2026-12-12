@@ -12,7 +12,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { SOURCE_FILE_PATTERN, SourceCategoryFileSchema, type SourceCategoryFile } from '../src/schemas/source.ts';
-import type { Category, Chapter, Dataset, Surah, Topic, Verse } from '../src/schemas/processed.ts';
+import type { Category, Chapter, Dataset, Surah, Topic, Verse, WordEntry, WordIndex, WordLetter } from '../src/schemas/processed.ts';
+import { normalizeForSearch } from '../src/lib/normalize.ts';
 import { AYAH_COUNTS, isValidVerse, verseKey } from '../src/lib/quran.ts';
 import { cleanTitle, cleanTranslation, slugify } from '../src/lib/text.ts';
 
@@ -314,6 +315,36 @@ if (supplementCount || addedCount) {
 // Chapters without verified titles are a documented, known limitation.
 for (const c of chapters.values()) if (!c.titleVerified) issue('missing-chapter-title', `chapter ${c.id}: title not present in source archive`);
 
+// ---------- 3c. Word index (git-ignored data/raw/index/*.json) ----------
+const INDEX_DIR = join(ROOT, 'data/raw/index');
+const wordIndex: WordIndex = { letters: [] };
+if (existsSync(INDEX_DIR)) {
+  type RawLetter = { letter: { number: number; char: string; title: string }; source: WordLetter['source']; entries: { page: number; rasm: string; count: number; meaning: { ur?: string }; refs: string[] }[] };
+  const PAUSE = /[\u06D6-\u06DC]/g; // waqf marks belong to the verse position, not to the word
+  const dropAlif = (s: string) => s.replace(/ا/g, '');
+  for (const file of readdirSync(INDEX_DIR).filter((f) => f.endsWith('.json')).sort()) {
+    const raw: RawLetter = JSON.parse(readFileSync(join(INDEX_DIR, file), 'utf8'));
+    const entries: WordEntry[] = raw.entries.map((e, i) => {
+      const key = normalizeForSearch(e.rasm);
+      const loose = dropAlif(key.replace(/^ال/, ''));
+      let word: string | null = null;
+      const refs = e.refs.map((ref) => {
+        const text = verses.get(ref)?.arabic;
+        if (!text) return { key: ref, status: 'unchecked' as const };
+        const toks = text.split(/\s+/);
+        const exact = toks.find((t) => normalizeForSearch(t) === key) ?? toks.find((t) => dropAlif(normalizeForSearch(t)) === dropAlif(key));
+        if (exact) { word ??= exact.replace(PAUSE, ''); return { key: ref, status: 'verified' as const }; }
+        if (toks.some((t) => dropAlif(normalizeForSearch(t)).includes(loose))) return { key: ref, status: 'variant' as const };
+        issue('word-index-ref-not-found', `${raw.letter.char} ${e.rasm}: not found in ${ref}`, `index/${file}`);
+        return { key: ref, status: 'notfound' as const };
+      });
+      if (refs.length !== e.count) issue('word-index-count', `${raw.letter.char} ${e.rasm}: ${refs.length} refs for printed count ${e.count}`, `index/${file}`);
+      return { n: i + 1, page: e.page, rasm: e.rasm, word, count: e.count, meaning: e.meaning.ur ? { ur: e.meaning.ur } : {}, refs };
+    });
+    wordIndex.letters.push({ ...raw.letter, source: raw.source, entries });
+  }
+}
+
 // ---------- 4. Write ----------
 const chapterList = [...chapters.values()];
 const verseList = [...verses.values()].sort((a, b) => a.surah - b.surah || a.ayah - b.ayah);
@@ -342,6 +373,7 @@ const dataset: Dataset = {
 mkdirSync(OUT_DIR, { recursive: true });
 writeFileSync(join(OUT_DIR, 'dataset.json'), JSON.stringify(dataset, null, 1));
 writeFileSync(join(OUT_DIR, 'verses.json'), JSON.stringify(verseList));
+writeFileSync(join(OUT_DIR, 'word-index.json'), JSON.stringify(wordIndex));
 writeFileSync(join(OUT_DIR, 'issues.json'), JSON.stringify(issues, null, 1));
 
 const byType = issues.reduce<Record<string, number>>((acc, i) => ((acc[i.type] = (acc[i.type] ?? 0) + 1), acc), {});
