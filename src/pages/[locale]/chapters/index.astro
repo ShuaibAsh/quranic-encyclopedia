@@ -48,9 +48,9 @@ const { t, n } = useT(locale);
                   <a href={url.chapter(locale, c)} class="btn shrink-0">{t('chapter.whole')} <Icon name="arrow-next" /></a>
                 </header>
                 <ol class="p-2 max-h-[calc(100dvh-17rem)] overflow-auto scroll-fade">
-                  {kids.map((k, j) => (
+                  {kids.map((k) => (
                     <li><a href={k.href} class="row-link !px-3 !py-2.5 !gap-3 items-start">
-                      {k.kind === 'category' && <span class="text-xs text-muted tabular-nums w-5 shrink-0 pt-1">{j + 1}</span>}
+                      {k.kind === 'category' && <span class="text-xs text-muted tabular-nums w-5 shrink-0 pt-1">{k.num}</span>}
                       <span class="min-w-0 flex-1">
                         <span class:list={['block leading-snug', k.kind === 'category' && 'font-medium']} lang={k.title.fallback ? k.title.lang : undefined}>{k.title.text}</span>
                         {locale !== 'ar' && k.alt && <span class="block t-ar text-muted text-[0.95rem] ltr:text-left" style="line-height:1.6" lang="ar">{k.alt}</span>}

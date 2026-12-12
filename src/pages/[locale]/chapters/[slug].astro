@@ -29,9 +29,13 @@ const path = `chapters/${idSlug(chapter.id, chapter.slug)}/`;
 const altLang = LOCALES[locale].altTitleLang;
 const altChapter = chapter.titleVerified && altLang === 'ar' && chapter.title.ar !== title.text ? chapter.title.ar : null;
 const key = (l: Localised) => normalizeForSearch([l.en, l.ur, l.ar].filter(Boolean).join(' '));
-const groups: { id: string; href?: string; title?: ReturnType<typeof displayTitle>; alt?: string; q: string; topics: Topic[] }[] = cats.length
-  ? cats.map((g) => ({ id: `s-${g.id}`, href: url.category(locale, g), title: displayTitle(g.title, locale), alt: altLang === 'ar' ? g.title.ar : undefined, q: key(g.title), topics: g.topicIds.map((id) => topicById.get(id)!) }))
-  : [{ id: 's-direct', q: '', topics: direct }];
+type Group = { id: string; num?: number; href?: string; title?: { text: string; lang?: string; fallback?: boolean }; alt?: string; q: string; topics: Topic[] };
+// Topics that open the chapter before its first section form an unnumbered group, titled with the chapter title.
+const sectionGroups: Group[] = cats.map((g, i) => ({ id: `s-${g.id}`, num: i + 1, href: url.category(locale, g), title: displayTitle(g.title, locale), alt: altLang === 'ar' ? g.title.ar : undefined, q: key(g.title), topics: g.topicIds.map((id) => topicById.get(id)!) }));
+const groups: Group[] = [
+  ...(direct.length ? [{ id: 's-direct', title: cats.length ? { text: title.text } : undefined, alt: cats.length && altChapter ? altChapter : undefined, q: cats.length ? key(chapter.title) : '', topics: direct }] : []),
+  ...sectionGroups,
+];
 const showFilter = chapter.topicCount > 8;
 const FOLD = 6; // cards shown per section before "Show all"
 ---
@@ -52,15 +56,15 @@ const FOLD = 6; // cards shown per section before "Show all"
       </div>
     </header>
 
-    <div class:list={['mt-8 grid gap-8', cats.length > 1 && 'lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-10']}>
-      {cats.length > 1 && (
+    <div class:list={['mt-8 grid gap-8', groups.length > 1 && 'lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-10']}>
+      {groups.length > 1 && (
         <aside class="hidden lg:block" aria-labelledby="toc-title">
           <nav class="sticky top-24 card p-3 max-h-[calc(100dvh-7.5rem)] overflow-auto scroll-fade" aria-labelledby="toc-title">
             <h2 id="toc-title" class="px-2 pt-1 pb-3 mb-1 border-b border-line font-semibold text-[0.95rem]">{t('chapter.sections')}</h2>
             <ol class="flex flex-col gap-0.5">
-              {groups.map((g, i) => (
+              {groups.map((g) => (
                 <li data-toc={g.id}><a href={`#${g.id}`} class="row-link !py-2 !px-2 text-sm !gap-2.5 items-start">
-                  <span class="text-xs text-muted tabular-nums w-5 shrink-0 pt-0.5">{i + 1}</span>
+                  <span class="text-xs text-muted tabular-nums w-5 shrink-0 pt-0.5">{g.num}</span>
                   <span class="min-w-0 flex-1" lang={g.title!.fallback ? g.title!.lang : undefined}>{g.title!.text}</span>
                   <span class="text-xs text-muted tabular-nums shrink-0 pt-0.5">{g.topics.length}</span>
                 </a></li>
@@ -71,7 +75,7 @@ const FOLD = 6; // cards shown per section before "Show all"
       )}
 
       <div class="min-w-0" data-chapter-toc>
-        {(showFilter || cats.length > 1) && (
+        {(showFilter || groups.length > 1) && (
           <div class="flex flex-wrap items-center gap-3 mb-6">
             {showFilter && (
               <label class="qe-field qe-field-sm !h-11 flex-1 min-w-[14rem]">
@@ -80,13 +84,13 @@ const FOLD = 6; // cards shown per section before "Show all"
                 <input type="search" data-filter class="flex-1 min-w-0 bg-transparent outline-none" placeholder={t('chapter.filter')} autocomplete="off" />
               </label>
             )}
-            {cats.length > 1 && (
+            {groups.length > 1 && (
               <details class="lg:hidden relative" data-jump>
                 <summary class="btn-outline">{t('chapter.sections')} <span class="text-muted tabular-nums">{cats.length}</span></summary>
                 <ol class="absolute z-30 mt-2 end-0 w-[min(22rem,calc(100vw-2.5rem))] max-h-[60vh] overflow-auto card p-2 shadow-pop">
-                  {groups.map((g, i) => (
+                  {groups.map((g) => (
                     <li><a href={`#${g.id}`} class="row-link !py-2 !px-2 text-sm !gap-2.5 items-start">
-                      <span class="text-xs text-muted tabular-nums w-5 shrink-0 pt-0.5">{i + 1}</span>
+                      <span class="text-xs text-muted tabular-nums w-5 shrink-0 pt-0.5">{g.num}</span>
                       <span class="min-w-0 flex-1">{g.title!.text}</span>
                       <span class="text-xs text-muted tabular-nums shrink-0 pt-0.5">{g.topics.length}</span>
                     </a></li>
@@ -98,14 +102,14 @@ const FOLD = 6; // cards shown per section before "Show all"
         )}
 
         <div class="flex flex-col gap-10">
-          {groups.map((g, i) => (
+          {groups.map((g) => (
             <section id={g.id} class="scroll-mt-24" data-section data-q={g.q} aria-labelledby={g.title ? `${g.id}-h` : undefined}>
               {g.title && (
                 <header class="mb-3 flex items-start gap-3">
-                  <span class="num-tile !w-8 !h-8 !text-sm !rounded-lg mt-0.5">{i + 1}</span>
+                  {g.num && <span class="num-tile !w-8 !h-8 !text-sm !rounded-lg mt-0.5">{g.num}</span>}
                   <div class="min-w-0 flex-1">
                     <h2 id={`${g.id}-h`} class="font-semibold text-lg leading-snug" lang={g.title.fallback ? g.title.lang : undefined}>
-                      <a href={g.href} class="text-ink no-underline hover:text-primary">{g.title.text}</a>
+                      {g.href ? <a href={g.href} class="text-ink no-underline hover:text-primary">{g.title.text}</a> : g.title.text}
                     </h2>
                     {g.alt && <p class="t-ar text-muted text-[1.05rem] ltr:text-left" style="line-height:1.7" lang="ar">{g.alt}</p>}
                   </div>

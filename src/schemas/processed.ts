@@ -49,6 +49,23 @@ export const TopicSchema = z.object({
   /** Ordered verse keys, exactly as in the source (duplicates preserved). */
   verses: z.array(VerseKeySchema),
   slug: z.string(),
+  /**
+   * Present only for topics absent from the source archive and transcribed from the printed
+   * English edition (data/raw/supplement/topics.json): volume and page where the topic starts.
+   */
+  printed: z
+    .object({
+      volume: z.number().int(),
+      page: z.number().int(),
+      /** 'ur': verses and Urdu title from the Urdu edition (continuous page numbers); title en/ar from the English contents. */
+      edition: z.literal('ur').optional(),
+    })
+    .optional(),
+  /**
+   * Verses printed under this topic in the English edition but missing from it in the source
+   * (data/raw/supplement/verse-additions.json). They are also listed in `verses`.
+   */
+  added: z.object({ verses: z.array(VerseKeySchema), volume: z.number().int(), page: z.number().int() }).optional(),
 });
 
 export const VerseSchema = z.object({

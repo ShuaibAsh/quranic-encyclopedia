@@ -54,6 +54,8 @@ const nextLabel = next ? displayTitle(next.title, locale) : null;
           <p class="mb-2 text-sm"><a href={groupHref} class="font-semibold text-primary no-underline hover:underline">{groupTitle}</a></p>
           <h1 class="h-display text-[1.75rem] md:text-[2.4rem]" lang={title.fallback ? title.lang : undefined}>{title.text}</h1>
           {altTitle && <p class:list={['mt-2', CONTENT_TEXT_CLASS[altLang], altLang === 'ar' ? 'text-2xl text-primary font-semibold leading-[1.7] ltr:text-left' : 'text-base text-muted']} lang={altLang}>{altTitle}</p>}
+          {topic.printed && <p class="mt-4 panel p-3 text-sm text-muted max-w-2xl" data-printed>{t(topic.printed.edition === 'ur' ? 'topic.printedUr' : 'topic.printed', { v: topic.printed.volume, p: topic.printed.page })}{topic.printed.edition !== 'ur' && topic.title.ur && <> {t('topic.urTitleFromUr')}</>}</p>}
+          {topic.added && <p class="mt-4 panel p-3 text-sm text-muted max-w-2xl" data-added>{topic.added.verses.map((k, i) => <>{i > 0 && (locale === 'en' ? ', ' : '، ')}<bdi dir="ltr">{k}</bdi></>)}{t('topic.added', { refs: '', v: topic.added.volume, p: topic.added.page })}</p>}
           <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
             <span class="flex flex-wrap items-center gap-2">
               <span class="count">{n('count.verses', topic.verses.length)}</span>

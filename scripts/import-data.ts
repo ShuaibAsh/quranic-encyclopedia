@@ -21,6 +21,8 @@ const ZIP = join(ROOT, 'data/raw/quranic_encyclopedia_offline.zip');
 const EXTRACT_DIR = join(ROOT, 'data/raw/extracted');
 const OUT_DIR = join(ROOT, 'data/processed');
 const CHAPTER_TITLES = join(ROOT, 'src/config/chapter-titles.json');
+const SUPPLEMENT = join(ROOT, 'data/raw/supplement/topics.json');
+const VERSE_ADDITIONS = join(ROOT, 'data/raw/supplement/verse-additions.json');
 
 type Issue = { type: string; detail: string; where?: string };
 const issues: Issue[] = [];
@@ -174,6 +176,141 @@ for (const { chapterNo, catNo, file, data } of files) {
   }
 }
 
+// ---------- 3b. Supplement: topics missing from the source, transcribed from the printed edition ----------
+// Topic IDs are the book's continuous topic numbers, so each supplement topic is placed right after topic id − 1.
+// Verses absent from the source get an entry with null text (shown as missing, never fetched elsewhere).
+type SupplementVerse = { surah: number; from: number; to: number; status: string; printed?: string };
+type SupplementTopic = {
+  id: number;
+  chapterId: number;
+  categoryId: number | null;
+  title: { en: string; ar: string; ur?: string };
+  // edition: 'en' (default) = English edition vols II–V; 'ur' = Urdu edition, continuous page numbers.
+  source: { volume: number; page: number; edition?: 'en' | 'ur' };
+  verses: SupplementVerse[];
+};
+// Standard surah names for surahs the source never cites (recorded as an issue).
+const SURAH_NAMES: Record<number, { nameAr: string; nameEn: string }> = { 106: { nameAr: 'قريش', nameEn: 'Quraysh' } };
+let supplementCount = 0;
+if (existsSync(SUPPLEMENT)) {
+  const sup: SupplementTopic[] = JSON.parse(readFileSync(SUPPLEMENT, 'utf8')).topics;
+  const where = 'supplement/topics.json';
+  for (const st of [...sup].sort((a, b) => a.id - b.id)) {
+    if (seenTopicIds.has(st.id)) {
+      issue('duplicate-topic-id', `supplement topic ${st.id} already in source (skipped)`, where);
+      continue;
+    }
+    const chapter = chapters.get(st.chapterId);
+    const category = st.categoryId === null ? null : categories.find((c) => c.id === st.categoryId);
+    if (!chapter || (st.categoryId !== null && (!category || category.chapterId !== st.chapterId))) {
+      console.error(`Supplement topic ${st.id}: unknown chapter/section ${st.chapterId}/${st.categoryId}`);
+      process.exit(1);
+    }
+    const title: Topic['title'] = { ar: st.title.ar, en: st.title.en, ...(st.title.ur ? { ur: st.title.ur } : {}) };
+    const topic: Topic = {
+      id: st.id,
+      chapterId: st.chapterId,
+      categoryId: st.categoryId,
+      order: 0,
+      title,
+      verses: [],
+      slug: slugify(title.en),
+      printed: { volume: st.source.volume, page: st.source.page, ...(st.source.edition === 'ur' ? { edition: 'ur' as const } : {}) },
+    };
+    issue('supplement-topic', `topic ${st.id} transcribed from the printed ${st.source.edition === 'ur' ? 'Urdu' : 'English'} edition, vol. ${st.source.volume} p. ${st.source.page}`, where);
+    if (!st.title.ur) issue('missing-topic-title', `topic ${st.id}, language ur`, where);
+    for (const v of st.verses) {
+      if (!isValidVerse(v.surah, v.from) || !isValidVerse(v.surah, v.to) || v.to < v.from) {
+        console.error(`Supplement topic ${st.id}: invalid reference ${v.surah}:${v.from}-${v.to}`);
+        process.exit(1);
+      }
+      const ref = `${v.surah}:${v.from}${v.to !== v.from ? `-${v.to}` : ''}`;
+      if (v.status === 'corrected') issue('supplement-reference-corrected', `topic ${st.id}: printed [${v.printed}] read as [${ref}]`, where);
+      if (v.status === 'printed') issue('supplement-reference-unconfirmed', `topic ${st.id}: [${ref}] kept as printed, weak match with the source translation`, where);
+      for (let a = v.from; a <= v.to; a++) {
+        const key = verseKey(v.surah, a);
+        associations++;
+        topic.verses.push(key);
+        const existing = verses.get(key);
+        if (existing) {
+          if (!existing.topicIds.includes(topic.id)) existing.topicIds.push(topic.id);
+        } else {
+          issue('verse-not-in-source', `verse ${key} (supplement topic ${st.id}): no text in source`, where);
+          verses.set(key, { key, surah: v.surah, ayah: a, arabic: null, translations: { en: null, ur: null }, topicIds: [topic.id] });
+        }
+        if (!surahs.has(v.surah)) {
+          const n = SURAH_NAMES[v.surah];
+          if (!n) {
+            console.error(`Supplement topic ${st.id}: no name for surah ${v.surah}`);
+            process.exit(1);
+          }
+          issue('surah-name-supplied', `surah ${v.surah} is not in the source; standard name used`, where);
+          surahs.set(v.surah, { number: v.surah, ...n, ayahCount: AYAH_COUNTS[v.surah - 1]! });
+        }
+      }
+    }
+    // Placed after the nearest lower topic number present (a few book numbers have no topic at all).
+    const prevId = Math.max(...[...seenTopicIds].filter((id) => id < st.id));
+    const at = topics.findIndex((t) => t.id === prevId);
+    topics.splice(at + 1, 0, topic);
+    chapter.topicCount++;
+    const list = category ? category.topicIds : chapter.directTopicIds;
+    // After the nearest lower number in the same list; at the start when there is none.
+    const lower = list.filter((id) => id < st.id);
+    list.splice(lower.length ? list.indexOf(Math.max(...lower)) + 1 : 0, 0, topic.id);
+    seenTopicIds.add(st.id);
+    supplementCount++;
+  }
+}
+
+// Verses printed under an existing topic but missing from it in the source. They exist in the
+// verse data already; they are inserted in canonical order, like the topic's other verses.
+let addedCount = 0;
+if (existsSync(VERSE_ADDITIONS)) {
+  type Addition = { topicId: number; verses: string[]; printed: string; source: { volume: number; page: number } };
+  const adds: Addition[] = JSON.parse(readFileSync(VERSE_ADDITIONS, 'utf8')).additions;
+  const cmp = (a: string, b: string) => { const [sa, aa] = a.split(':').map(Number); const [sb, ab] = b.split(':').map(Number); return sa! - sb! || aa! - ab!; };
+  for (const ad of adds) {
+    const topic = topics.find((t) => t.id === ad.topicId);
+    if (!topic) {
+      console.error(`Verse addition: unknown topic ${ad.topicId}`);
+      process.exit(1);
+    }
+    for (const key of ad.verses) {
+      let v = verses.get(key);
+      if (!v) {
+        // Cited by the book but absent from the source: entry with null text, shown as missing.
+        const [surah, ayah] = key.split(':').map(Number) as [number, number];
+        if (!isValidVerse(surah, ayah)) {
+          console.error(`Verse addition: invalid verse ${key}`);
+          process.exit(1);
+        }
+        issue('verse-not-in-source', `verse ${key} (added to topic ${ad.topicId}): no text in source`, 'supplement/verse-additions.json');
+        v = { key, surah, ayah, arabic: null, translations: { en: null, ur: null }, topicIds: [] };
+        verses.set(key, v);
+      }
+      if (topic.verses.includes(key)) {
+        issue('verse-addition-redundant', `${key} already in topic ${topic.id}`, 'supplement/verse-additions.json');
+        continue;
+      }
+      const at = topic.verses.findIndex((k) => cmp(k, key) > 0);
+      topic.verses.splice(at < 0 ? topic.verses.length : at, 0, key);
+      if (!v.topicIds.includes(topic.id)) v.topicIds.push(topic.id);
+      associations++;
+      addedCount++;
+    }
+    topic.added = { verses: ad.verses, volume: ad.source.volume, page: ad.source.page };
+    issue('supplement-verse-added', `topic ${topic.id}: ${ad.verses.join(', ')} added from the printed edition ${ad.printed}, vol. ${ad.source.volume} p. ${ad.source.page}`, 'supplement/verse-additions.json');
+  }
+}
+
+if (supplementCount || addedCount) {
+  // Global order and the verse reverse index follow encyclopedia order.
+  topics.forEach((t, i) => (t.order = i + 1));
+  const orderOf = new Map(topics.map((t) => [t.id, t.order]));
+  for (const v of verses.values()) v.topicIds.sort((a, b) => orderOf.get(a)! - orderOf.get(b)!);
+}
+
 // Chapters without verified titles are a documented, known limitation.
 for (const c of chapters.values()) if (!c.titleVerified) issue('missing-chapter-title', `chapter ${c.id}: title not present in source archive`);
 
@@ -208,5 +345,5 @@ writeFileSync(join(OUT_DIR, 'verses.json'), JSON.stringify(verseList));
 writeFileSync(join(OUT_DIR, 'issues.json'), JSON.stringify(issues, null, 1));
 
 const byType = issues.reduce<Record<string, number>>((acc, i) => ((acc[i.type] = (acc[i.type] ?? 0) + 1), acc), {});
-console.log('Imported', dataset.meta.counts);
+console.log('Imported', dataset.meta.counts, `(incl. ${supplementCount} supplement topics, ${addedCount} added verses)`);
 console.log('Issues', byType);

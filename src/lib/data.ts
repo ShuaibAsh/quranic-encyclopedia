@@ -60,9 +60,7 @@ export function siblings<T>(list: T[], item: T): { prev: T | null; next: T | nul
 
 /** Preview of a chapter's contents (first category or topic titles) — real data, used while titles are pending. */
 export function chapterPreview(c: Chapter, locale: Locale, max = 3): string[] {
-  const items = c.categoryIds.length
-    ? c.categoryIds.map((id) => categoryById.get(id)!.title)
-    : c.directTopicIds.map((id) => topicById.get(id)!.title);
+  const items = [...c.directTopicIds.map((id) => topicById.get(id)!.title), ...c.categoryIds.map((id) => categoryById.get(id)!.title)];
   return items.slice(0, max).map((t) => displayTitle(t, locale).text);
 }
 
@@ -82,11 +80,14 @@ export function verifiedChapterTitle(c: Chapter, locale: Locale): string | null 
   return t.pending ? null : t.text;
 }
 
-/** What a chapter contains, as real titled links: its categories, or its topics for full chapters. */
+/**
+ * What a chapter contains, as real titled links, in book order: the topics that open the chapter
+ * before its first section (if any), then its sections. `num` is the section's position.
+ */
 export function chapterChildren(c: Chapter, locale: Locale) {
-  return c.categoryIds.length
-    ? c.categoryIds.map((id) => { const g = categoryById.get(id)!; return { kind: 'category' as const, href: url.category(locale, g), title: displayTitle(g.title, locale), alt: g.title.ar, count: g.topicIds.length }; })
-    : c.directTopicIds.map((id) => { const tp = topicById.get(id)!; return { kind: 'topic' as const, href: url.topic(locale, tp), title: displayTitle(tp.title, locale), alt: tp.title.ar, count: tp.verses.length }; });
+  const topics = c.directTopicIds.map((id) => { const tp = topicById.get(id)!; return { kind: 'topic' as const, num: 0, href: url.topic(locale, tp), title: displayTitle(tp.title, locale), alt: tp.title.ar, count: tp.verses.length }; });
+  const sections = c.categoryIds.map((id, i) => { const g = categoryById.get(id)!; return { kind: 'category' as const, num: i + 1, href: url.category(locale, g), title: displayTitle(g.title, locale), alt: g.title.ar, count: g.topicIds.length }; });
+  return [...topics, ...sections];
 }
 
 /** All locale × item combinations for getStaticPaths. */
