@@ -141,3 +141,29 @@ test('SEO: hreflang alternates and noindex while unpublished', async ({ page }) 
   await expect(page.locator('link[rel="alternate"][hreflang]')).toHaveCount(4);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
 });
+
+test('word index: opening a headword loads its verses with the word marked', async ({ page }) => {
+  await page.goto('/en/words/21/');
+  await page.locator('[data-word-filter]').fill('قانتين');
+  const entry = page.locator('[data-words] > li:visible').first();
+  await expect(entry).toBeVisible();
+  await entry.locator('summary').click();
+  await expect(entry.locator('.word-verse mark').first()).toBeVisible();
+  await expect(entry.locator('[data-word-body]')).toHaveAttribute('data-state', 'ready');
+});
+
+test('word index: a word with hundreds of verses loads them in steps', async ({ page }) => {
+  await page.goto('/en/words/1/');
+  const entry = page.locator('[data-words] > li').filter({ has: page.locator('[data-last]') }).first();
+  await entry.locator('summary').click();
+  const verses = entry.locator('[data-word-verses] > li');
+  await expect(verses).toHaveCount(60);
+  await entry.locator('.word-more').click();
+  await expect.poll(() => verses.count()).toBeGreaterThan(60);
+});
+
+test('word index: references remain when the verses cannot be loaded', async ({ page }) => {
+  await page.route(/\/words\/21\/\d+\/$/, (r) => r.abort());
+  await page.goto('/en/words/21/#w-40');
+  await expect(page.locator('#w-40 [data-word-body] a').first()).toBeVisible();
+});

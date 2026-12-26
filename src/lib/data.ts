@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { withBase } from './base';
 import { join } from 'node:path';
-import type { Category, Chapter, Dataset, Localised, Surah, Topic, Verse, WordIndex, WordLetter } from '../schemas/processed.ts';
+import type { Category, Chapter, Dataset, Localised, Surah, Topic, Verse, WordEntry, WordIndex, WordLetter } from '../schemas/processed.ts';
 import { LOCALES, type Locale } from '../i18n/config.ts';
 import { idSlug } from './text.ts';
 import { useT } from '../i18n/ui.ts';
@@ -16,6 +16,31 @@ const wordIndexFile = join(dir, 'word-index.json');
 const wordIndex: WordIndex = existsSync(wordIndexFile) ? JSON.parse(readFileSync(wordIndexFile, 'utf8')) : { letters: [] };
 /** Letters of the word index that have been transcribed so far. */
 export const wordLetters: WordLetter[] = wordIndex.letters;
+const PART_SIZE = 60;
+/**
+ * A letter's entries in consecutive groups of about 60 references, each built as one fragment (see words/[letter]/[part].astro).
+ * An entry with more verses than that (الله has 968) is spread over several fragments of its own, shown one after the other.
+ */
+export function wordParts(letter: WordLetter): WordEntry[][] {
+  const parts: WordEntry[][] = [];
+  let size = Infinity;
+  for (const e of letter.entries) {
+    const keys = [...new Set(e.refs.map((r) => r.key))];
+    if (keys.length > PART_SIZE) {
+      // Repeated references to a verse stay together.
+      for (let i = 0; i < keys.length; i += PART_SIZE) {
+        const chunk = new Set(keys.slice(i, i + PART_SIZE));
+        parts.push([{ ...e, refs: e.refs.filter((r) => chunk.has(r.key)) }]);
+      }
+      size = Infinity;
+      continue;
+    }
+    if (size + keys.length > PART_SIZE) { parts.push([]); size = 0; }
+    parts.at(-1)!.push(e);
+    size += keys.length;
+  }
+  return parts;
+}
 /** The 28 letters of the index, in the book's order (al-Fihris al-Jāmiʿ, vols 6–8). */
 export const ARABIC_LETTERS = ['ا', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د', 'ذ', 'ر', 'ز', 'س', 'ش', 'ص', 'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ق', 'ك', 'ل', 'م', 'ن', 'ه', 'و', 'ي'];
 

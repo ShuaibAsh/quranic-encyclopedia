@@ -77,3 +77,15 @@ The owner supplied the Urdu edition (8 vols, pp. 1–6604; vols 1–5 topics,
 vols 6–8 index of Quranic words). It fills 60 of the 66 vol. IV gaps; the six
 topics it lacks (1257, 1261, 1263, 1277–1279) need the English vol. IV.
 Details and corrections to review: `data/raw/supplement/review.md`.
+
+## Update 2026-12-25: English vol. IV
+
+The owner supplied the full English edition (8 vols, `data/raw/books/QE-en/`,
+git-ignored). The last six topics (1257, 1261, 1263, 1277–1279) were
+transcribed from vol. IV, pp. 3–34.
+
+**No gap remains: the data holds all 2,802 topics of the book.**
+
+The 60 topics taken from the Urdu edition were compared with the English
+vol. IV: every verse reference agrees. Ten topics still have no Urdu title
+(714, 1257, 1261, 1263, 1277–1279, 2321, 2325, 2355).

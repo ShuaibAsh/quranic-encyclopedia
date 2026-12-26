@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { join, resolve } from 'node:path';
 import { SOURCE_FILE_PATTERN, SourceCategoryFileSchema, type SourceCategoryFile } from '../src/schemas/source.ts';
 import type { Category, Chapter, Dataset, Surah, Topic, Verse, WordEntry, WordIndex, WordLetter } from '../src/schemas/processed.ts';
-import { normalizeForSearch } from '../src/lib/normalize.ts';
+import { headwordHits, matchHeadword, normalizeForSearch } from '../src/lib/normalize.ts';
 import { AYAH_COUNTS, isValidVerse, verseKey } from '../src/lib/quran.ts';
 import { cleanTitle, cleanTranslation, slugify } from '../src/lib/text.ts';
 
@@ -319,29 +319,52 @@ for (const c of chapters.values()) if (!c.titleVerified) issue('missing-chapter-
 const INDEX_DIR = join(ROOT, 'data/raw/index');
 const wordIndex: WordIndex = { letters: [] };
 if (existsSync(INDEX_DIR)) {
-  type RawLetter = { letter: { number: number; char: string; title: string }; source: WordLetter['source']; entries: { page: number; rasm: string; count: number; meaning: { ur?: string }; refs: string[] }[] };
+  type RawLetter = { letter: { number: number; char: string; title: string }; source?: WordLetter['source']; sourceEn?: WordLetter['sourceEn']; sourceEnMore?: WordLetter['sourceEnMore']; entries: { page?: number; pageEn?: number; volumeEn?: number; rasm: string; alsoWritten?: string[]; ar?: string; count: number; meaning: { en?: string; ur?: string }; refs: string[]; corrected?: { ref: string; printed: string }[]; renumbered?: { ref: string; printed: string }[] }[] };
   const PAUSE = /[\u06D6-\u06DC]/g; // waqf marks belong to the verse position, not to the word
   const dropAlif = (s: string) => s.replace(/ا/g, '');
+  // Vowels only, in one spelling: tells homographs apart (رَبِّ / رُبَّ). `ar` is an unproofread reading; it only ranks source tokens.
+  const vowels = (s: string) => [...s.normalize('NFD').replace(/ٰ/g, '\u064E').replace(/ٖ/g, '\u0650').replace(/ٗ/g, '\u064F').matchAll(/([ء-يٱ-ۓ])([ً-ِّ]*)/gu)]
+    .map((m) => normalizeForSearch(m[1]!).replace('ا', '') + [...m[2]!].sort().join('')).filter(Boolean);
+  const distance = (a: string[], b: string[]) => {
+    let row = b.map((_, j) => j + 1);
+    a.forEach((x, i) => {
+      let diag = i, left = i + 1;
+      row = row.map((up, j) => { const v = Math.min(diag + (x === b[j] ? 0 : 1), up + 1, left + 1); diag = up; left = v; return v; });
+    });
+    return b.length ? row[b.length - 1]! : a.length;
+  };
   for (const file of readdirSync(INDEX_DIR).filter((f) => f.endsWith('.json')).sort()) {
     const raw: RawLetter = JSON.parse(readFileSync(join(INDEX_DIR, file), 'utf8'));
     const entries: WordEntry[] = raw.entries.map((e, i) => {
       const key = normalizeForSearch(e.rasm);
-      const loose = dropAlif(key.replace(/^ال/, ''));
       let word: string | null = null;
+      let best = Infinity;
+      const printed = new Map([...(e.corrected ?? []), ...(e.renumbered ?? [])].map((c) => [c.ref, c.printed]));
       const refs = e.refs.map((ref) => {
+        if (ref === 'basmala') return { key: '1:1', status: 'basmala' as const };
+        const p = printed.has(ref) ? { printed: printed.get(ref)! } : {};
         const text = verses.get(ref)?.arabic;
-        if (!text) return { key: ref, status: 'unchecked' as const };
+        if (!text) return { key: ref, status: 'unchecked' as const, ...p };
         const toks = text.split(/\s+/);
-        const exact = toks.find((t) => normalizeForSearch(t) === key) ?? toks.find((t) => dropAlif(normalizeForSearch(t)) === dropAlif(key));
-        if (exact) { word ??= exact.replace(PAUSE, ''); return { key: ref, status: 'verified' as const }; }
-        if (toks.some((t) => dropAlif(normalizeForSearch(t)).includes(loose))) return { key: ref, status: 'variant' as const };
+        const same = toks.filter((t) => normalizeForSearch(t) === key);
+        const exact = same.length ? same : toks.filter((t) => dropAlif(normalizeForSearch(t)) === dropAlif(key));
+        for (const t of exact) {
+          const d = e.ar ? distance(vowels(t), vowels(e.ar)) + (same.length ? 0 : 0.5) : 0;
+          if (d < best) { best = d; word = t.replace(PAUSE, ''); }
+        }
+        if (exact.length) return { key: ref, status: 'verified' as const, ...p };
+        // The source writes a leading و apart: the headword is then the word that follows it.
+        if (e.rasm.startsWith('و')) for (const t of toks) if (!word && matchHeadword(t, e.rasm, raw.letter.char) === 'exact') word = t.replace(PAUSE, '');
+        if (headwordHits(toks, e.rasm, raw.letter.char, e.alsoWritten).level) return { key: ref, status: 'variant' as const, ...p };
         issue('word-index-ref-not-found', `${raw.letter.char} ${e.rasm}: not found in ${ref}`, `index/${file}`);
-        return { key: ref, status: 'notfound' as const };
+        return { key: ref, status: 'notfound' as const, ...p };
       });
       if (refs.length !== e.count) issue('word-index-count', `${raw.letter.char} ${e.rasm}: ${refs.length} refs for printed count ${e.count}`, `index/${file}`);
-      return { n: i + 1, page: e.page, rasm: e.rasm, word, count: e.count, meaning: e.meaning.ur ? { ur: e.meaning.ur } : {}, refs };
+      const meaning = { ...(e.meaning.en ? { en: e.meaning.en } : {}), ...(e.meaning.ur ? { ur: e.meaning.ur } : {}) };
+      for (const c of e.corrected ?? []) issue('word-index-ref-corrected', `${raw.letter.char} ${e.rasm}: printed [${c.printed}] read as [${c.ref}]`, `index/${file}`);
+      return { n: i + 1, ...(e.page ? { page: e.page } : {}), ...(e.pageEn ? { pageEn: e.pageEn } : {}), ...(e.volumeEn ? { volumeEn: e.volumeEn } : {}), rasm: e.rasm, ...(e.alsoWritten ? { alsoWritten: e.alsoWritten } : {}), word, count: e.count, meaning, refs };
     });
-    wordIndex.letters.push({ ...raw.letter, source: raw.source, entries });
+    wordIndex.letters.push({ ...raw.letter, ...(raw.source ? { source: raw.source } : {}), ...(raw.sourceEn ? { sourceEn: raw.sourceEn } : {}), ...(raw.sourceEnMore ? { sourceEnMore: raw.sourceEnMore } : {}), entries });
   }
 }
 

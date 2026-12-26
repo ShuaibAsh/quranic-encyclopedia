@@ -1,11 +1,10 @@
 ---
 /**
- * Word index (al-Fihris al-Jāmiʿ li-Alfāẓ al-Qurʾān, vols 6–8 of the Urdu edition): the 28 letters,
+ * Word index (al-Fihris al-Jāmiʿ li-Alfāẓ al-Qurʾān, vols 6–8): the 28 letters,
  * linked when transcribed. Letters are the Arabic alphabet in the book's order; no content is invented.
  */
 import Base from '../../../layouts/Base.astro';
 import Breadcrumbs from '../../../components/Breadcrumbs.astro';
-import Icon from '../../../components/Icon.astro';
 import { LOCALE_CODES, type Locale } from '../../../i18n/config';
 import { useT } from '../../../i18n/ui';
 import { ARABIC_LETTERS, url, wordLetters } from '../../../lib/data';
@@ -16,7 +15,6 @@ export function getStaticPaths() {
 const locale = Astro.params.locale as Locale;
 const { t } = useT(locale);
 const byNumber = new Map(wordLetters.map((l) => [l.number, l]));
-const first = wordLetters[0];
 ---
 <Base locale={locale} path="words/" title={t('words.title')} description={t('words.intro')}>
   <div class="container-x pt-6 md:pt-8 max-w-5xl">
@@ -46,11 +44,8 @@ const first = wordLetters[0];
           );
         })}
       </ol>
-      {first && (
-        <div class="mt-6 card p-4 md:p-5 flex flex-wrap items-center gap-4 border-accent/40">
-          <p class="text-sm text-muted flex-1 min-w-[16rem]">{t('words.pilot', { c: first.char, v: first.source.volume, a: first.source.pageStart, b: first.source.pageEnd })}</p>
-          <a href={url.wordLetter(locale, first.number)} class="btn shrink-0"><span class="t-ar" lang="ar">{first.title}</span> <Icon name="arrow-next" /></a>
-        </div>
+      {wordLetters.length > 0 && wordLetters.length < ARABIC_LETTERS.length && (
+        <p class="mt-4 text-sm text-muted">{t('words.pilot', { n: wordLetters.length })}</p>
       )}
     </section>
   </div>

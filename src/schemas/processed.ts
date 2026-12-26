@@ -117,16 +117,24 @@ export type Surah = z.infer<typeof SurahSchema>;
 export type Dataset = z.infer<typeof DatasetSchema>;
 
 /**
- * Word index (al-Fihris al-Jāmiʿ li-Alfāẓ al-Qurʾān, vols 6–8 of the Urdu edition), letter by letter.
+ * Word index (al-Fihris al-Jāmiʿ li-Alfāẓ al-Qurʾān, vols 6–8), letter by letter.
+ * `meaning` holds the glosses printed in each edition (ur, en); `page` is the Urdu edition's page, `pageEn` the English one's.
+ * `count` is the printed count, which the book does not always match with as many references.
  * `word` is the headword as written in the source verse text (null when none of its verses is in the source).
  * Ref status: 'verified' = the word is in the source verse; 'variant' = a spelling/prefix variant of it is;
- * 'unchecked' = verse not in the source; 'notfound' = verse present but the word was not found (to review).
+ * 'unchecked' = verse not in the source; 'notfound' = verse present but the word was not found (to review);
+ * 'basmala' = the Basmala, which the book numbers 1:1 and the source leaves unnumbered.
+ * `printed` is the reference as printed, when it differs (misprint, or al-Fatiha numbered from the Basmala).
  */
-export const WordRefSchema = z.object({ key: VerseKeySchema, status: z.enum(['verified', 'variant', 'unchecked', 'notfound']) });
+export const WordRefSchema = z.object({ key: VerseKeySchema, status: z.enum(['verified', 'variant', 'unchecked', 'notfound', 'basmala']), printed: VerseKeySchema.optional() });
+const EnglishRange = z.object({ edition: z.literal('en'), volume: z.number().int(), pageStart: z.number().int(), pageEnd: z.number().int() });
 export const WordEntrySchema = z.object({
   n: z.number().int().positive(),
-  page: z.number().int(),
+  page: z.number().int().optional(),
+  pageEn: z.number().int().optional(),
+  volumeEn: z.number().int().optional(), // only for letters that span two volumes
   rasm: z.string().min(1),
+  alsoWritten: z.array(z.string().min(1)).optional(), // other spellings found in the source text, for matching only
   word: z.string().min(1).nullable(),
   count: z.number().int().positive(),
   meaning: LocalisedSchema,
@@ -136,7 +144,9 @@ export const WordLetterSchema = z.object({
   number: z.number().int().positive(),
   char: z.string().min(1),
   title: z.string().min(1),
-  source: z.object({ edition: z.literal('ur'), volume: z.number().int(), pageStart: z.number().int(), pageEnd: z.number().int() }),
+  source: z.object({ edition: z.literal('ur'), volume: z.number().int(), pageStart: z.number().int(), pageEnd: z.number().int() }).optional(),
+  sourceEn: EnglishRange.optional(),
+  sourceEnMore: z.array(EnglishRange).optional(), // continuation in the next volume
   entries: z.array(WordEntrySchema),
 });
 export const WordIndexSchema = z.object({ letters: z.array(WordLetterSchema) });

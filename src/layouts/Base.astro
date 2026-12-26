@@ -79,7 +79,7 @@ const navItems = [
       <div class="container-x flex items-center gap-2 sm:gap-3 h-[4.25rem]">
         <a href={url.home(locale)} class="flex items-center gap-2.5 no-underline min-w-0 shrink-0" aria-label={localName}>
           <img class="logo-tile" src={withBase("/icons/logo-96.png")} alt="" width="36" height="36" decoding="async" />
-          <span class="hidden min-[420px]:flex flex-col min-w-0 leading-tight">
+          <span class="hidden min-[560px]:flex flex-col min-w-0 leading-tight">
             {locale === 'en' && <span class="font-bold text-[0.95rem] tracking-[-0.01em] whitespace-nowrap">{site.name}</span>}
             <span class:list={['whitespace-nowrap', locale === 'en' ? 't-ar text-[0.95rem] text-muted' : 'font-bold text-base']} style={locale === 'en' ? 'line-height:1.5' : undefined}>{locale === 'en' ? site.nameAr : localName}</span>
           </span>

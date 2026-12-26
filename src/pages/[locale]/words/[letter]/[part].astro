@@ -1,0 +1,18 @@
+---
+/** HTML fragment: the verses of a group of headwords, fetched by the letter page when one is opened. */
+import WordVerses from '../../../../components/WordVerses.astro';
+import { LOCALE_CODES, type Locale } from '../../../../i18n/config';
+import { wordLetters, wordParts } from '../../../../lib/data';
+import type { WordEntry, WordLetter } from '../../../../schemas/processed';
+
+export const partial = true;
+export function getStaticPaths() {
+  return LOCALE_CODES.flatMap((locale) => wordLetters.flatMap((letter) => wordParts(letter).map((entries, i) => ({
+    params: { locale, letter: String(letter.number), part: String(i + 1) }, props: { letter, entries },
+  }))));
+}
+const locale = Astro.params.locale as Locale;
+const { letter, entries } = Astro.props as { letter: WordLetter; entries: WordEntry[] };
+---
+<meta name="robots" content="noindex">
+{entries.map((e) => <WordVerses locale={locale} entry={e} char={letter.char} />)}
