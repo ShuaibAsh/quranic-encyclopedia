@@ -14,5 +14,6 @@ export default defineConfig({
   // Load the next page while the pointer hovers / the finger touches a link: navigation feels instant.
   prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
   build: { format: 'directory', concurrency: 4 },
-  vite: { plugins: [tailwindcss()] },
+  // Scripts stay in shared files instead of being repeated in each of the ~26,000 pages.
+  vite: { plugins: [tailwindcss()], build: { assetsInlineLimit: 0 } },
 });

@@ -87,7 +87,7 @@ const nextLabel = next ? displayTitle(next.title, locale) : null;
               <h2 id="siblings-title" class="mt-2"><a href={groupHref} class="font-semibold text-[0.95rem] text-ink no-underline hover:text-primary">{groupTitle}</a></h2>
               <p class="mt-1 text-xs text-muted">{positionText}</p>
             </div>
-            <ol class="flex flex-col gap-0.5">
+            <ol class="flex flex-col gap-0.5" data-siblings>
               {siblingTopics.map((tp) => { const tt = displayTitle(tp.title, locale); return (
                 <li><a href={url.topic(locale, tp)} class="row-link !py-2 !px-2 text-sm justify-between" aria-current={tp.id === topic.id ? 'page' : undefined}>
                   <span class="min-w-0" lang={tt.fallback ? tt.lang : undefined}>{tt.text}</span>
@@ -122,8 +122,9 @@ const nextLabel = next ? displayTitle(next.title, locale) : null;
       </div>
       <button type="button" data-toc-close class="btn-icon shrink-0" aria-label={t('nav.close')}><Icon name="close" size={18} /></button>
     </div>
-    <ol class="relative flex flex-col gap-0.5 p-2 overflow-auto">
-      {siblingTopics.map((tp) => { const tt = displayTitle(tp.title, locale); return (
+    {/* With siblings, the list is copied from the desktop sidebar when the sheet opens: long sections weigh a lot. */}
+    <ol class="relative flex flex-col gap-0.5 p-2 overflow-auto" data-toc-list>
+      {siblingTopics.length === 1 && siblingTopics.map((tp) => { const tt = displayTitle(tp.title, locale); return (
         <li><a href={url.topic(locale, tp)} class="row-link !py-2.5 !px-2.5 text-[0.95rem] justify-between" aria-current={tp.id === topic.id ? 'page' : undefined}>
           <span class="min-w-0" lang={tt.fallback ? tt.lang : undefined}>{tt.text}</span>
           <span class="text-xs text-muted tabular-nums shrink-0">{tp.verses.length}</span>
@@ -146,6 +147,16 @@ const nextLabel = next ? displayTitle(next.title, locale) : null;
   };
   const sheet = document.querySelector<HTMLDialogElement>('dialog[data-toc]');
   document.querySelector('[data-toc-open]')?.addEventListener('click', () => {
+    const list = sheet?.querySelector('[data-toc-list]');
+    if (list && !list.children.length) {
+      for (const li of document.querySelectorAll('[data-siblings] > li')) {
+        const copy = li.cloneNode(true) as HTMLElement;
+        const a = copy.querySelector('a')!;
+        a.classList.remove('!py-2', '!px-2', 'text-sm');
+        a.classList.add('!py-2.5', '!px-2.5', 'text-[0.95rem]');
+        list.append(copy);
+      }
+    }
     sheet?.showModal();
     centerIn(sheet?.querySelector('[aria-current="page"]'));
   });

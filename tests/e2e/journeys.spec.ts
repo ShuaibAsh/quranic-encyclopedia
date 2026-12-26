@@ -111,9 +111,11 @@ test('9. bookmark a topic and find it on the bookmarks page', async ({ page }) =
 test('10. copy a verse with its translation and reference', async ({ page }) => {
   await page.goto(TOPIC);
   const arabic = (await page.locator('.verse .quran').first().textContent())!;
-  await page.locator('[data-copy]').first().click();
+  await page.locator('[data-copy-card]').first().click();
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text.startsWith(arabic)).toBe(true);
+  const translation = (await page.locator('.verse .translation').first().textContent())!;
+  expect(text).toContain(`\n\n${translation}\n\n— `);
   expect(text).toContain('22:26');
 });
 

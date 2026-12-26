@@ -2,12 +2,17 @@
 /** Client behaviour for copy / share buttons (progressive enhancement, ~1 KB). */
 ---
 <script>
+  /** Verse, translation and reference of a verse card, read from the page so the text is not stored twice. */
+  const cardText = (btn: HTMLElement) => {
+    const card = btn.closest('.verse');
+    return [card?.querySelector('.quran')?.textContent, card?.querySelector('.translation[lang]')?.textContent, btn.dataset.copyCard].filter(Boolean).join('\n\n');
+  };
   document.addEventListener('click', async (e) => {
     const target = e.target as HTMLElement;
-    const copyBtn = target.closest<HTMLButtonElement>('[data-copy]');
+    const copyBtn = target.closest<HTMLButtonElement>('[data-copy], [data-copy-card]');
     if (copyBtn) {
       try {
-        await navigator.clipboard.writeText(copyBtn.dataset.copy!);
+        await navigator.clipboard.writeText(copyBtn.dataset.copy ?? cardText(copyBtn));
         const label = copyBtn.querySelector('span');
         if (label) {
           const old = label.textContent;
