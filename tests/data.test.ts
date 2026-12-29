@@ -194,3 +194,14 @@ describe('verse references', () => {
     expect(isValidVerse(115, 1)).toBe(false);
   });
 });
+
+describe('verse notes', () => {
+  it.runIf(existsSync('data/raw/supplement/verse-notes.json'))('shows them as transcribed, each mark being in the translation', () => {
+    const raw = JSON.parse(readFileSync('data/raw/supplement/verse-notes.json', 'utf8')) as { notes: { verse: string; en?: object[]; ur?: object[] }[] };
+    for (const { verse, ...notes } of raw.notes) {
+      const v = verseByKey.get(verse)!;
+      expect(v.notes).toEqual(notes);
+      for (const l of ['en', 'ur'] as const) for (const n of v.notes?.[l] ?? []) if (n.mark) expect(v.translations[l]).toContain(n.mark);
+    }
+  });
+});

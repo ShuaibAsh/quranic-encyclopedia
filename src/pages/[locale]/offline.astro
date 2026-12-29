@@ -1,0 +1,21 @@
+---
+import Base from '../../layouts/Base.astro';
+import { LOCALE_CODES, type Locale } from '../../i18n/config';
+import { useT } from '../../i18n/ui';
+export function getStaticPaths() {
+  return LOCALE_CODES.map((locale) => ({ params: { locale } }));
+}
+const locale = Astro.params.locale as Locale;
+const { t } = useT(locale);
+---
+<Base locale={locale} path="offline/" title={t('offline.title')}>
+  <div class="container-x pt-16 pb-10 max-w-xl">
+    <h1 class="h-display text-[1.75rem]">{t('offline.title')}</h1>
+    <p class="mt-3 text-muted">{t('offline.text')}</p>
+    <button type="button" class="btn mt-6" data-retry>{t('offline.retry')}</button>
+  </div>
+</Base>
+<script>
+  // Shown in place of a page that could not be reached: the address is still that page's.
+  document.querySelector('[data-retry]')!.addEventListener('click', () => location.reload());
+</script>

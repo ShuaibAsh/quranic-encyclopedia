@@ -4,6 +4,7 @@
  * the word is only wrapped in <mark>. Verses not in the data are shown by reference alone.
  * Class names are short on purpose (47,000 references × 3 languages); they are styled in pages/[locale]/words/[letter].astro.
  */
+import QuranText from './QuranText.astro';
 import { LOCALES, type Locale } from '../i18n/config';
 import { useT } from '../i18n/ui';
 import { displayTitle, surahByNumber, topicById, url, verseByKey } from '../lib/data';
@@ -15,29 +16,24 @@ const { locale, entry: e, char } = Astro.props;
 const { t } = useT(locale);
 const trLang = LOCALES[locale].translation;
 
-/** Split verse text keeping every character; flag the headword, or tokens containing it when it is not there as such. */
-function marked(text: string) {
-  const parts = text.split(/(\s+)/); // words at even positions
-  const hits = new Set(headwordHits(parts.filter((_, i) => i % 2 === 0), e.rasm, char, e.alsoWritten).at.map((i) => i * 2));
-  return parts.map((part, i) => ({ part, hit: hits.has(i) }));
-}
+/** Positions of the headword in the verse, or of the words containing it when it is not there as such. */
+const hitsIn = (text: string) => new Set(headwordHits(text.split(/\s+/), e.rasm, char, e.alsoWritten).at);
 
-const seen = new Map<string, { times: number; printed?: string; basmala: boolean }>();
+const seen = new Map<string, { times: number; basmala: boolean }>();
 for (const r of e.refs) {
   const id = r.status === 'basmala' ? 'basmala' : r.key;
   const s = seen.get(id) ?? { times: 0, basmala: r.status === 'basmala' };
   s.times++;
-  s.printed ??= r.printed;
   seen.set(id, s);
 }
-const verses = [...seen].map(([id, { times, printed, basmala }]) => {
+const verses = [...seen].map(([id, { times, basmala }]) => {
   const key = basmala ? '1:1' : id;
   const v = basmala ? undefined : verseByKey.get(key);
   const topics = (v?.topicIds ?? []).map((n) => topicById.get(n)!).filter(Boolean);
   return {
-    key, times, printed, basmala,
+    key, times, basmala,
     surah: surahByNumber.get(Number(key.split(':')[0])),
-    parts: v?.arabic ? marked(v.arabic) : null,
+    arabic: v?.arabic ?? null,
     tr: v && trLang ? v.translations[trLang] ?? null : null,
     topics: topics.slice(0, 3).map((tp) => ({ href: url.topic(locale, tp), title: displayTitle(tp.title, locale) })),
     more: Math.max(0, topics.length - 3),
@@ -48,18 +44,17 @@ const verses = [...seen].map(([id, { times, printed, basmala }]) => {
   {verses.map((v) => (
     <li>
       <div class="wv-ref">
-        {v.parts
+        {v.arabic
           ? <a href={url.verse(locale, v.key)} class="ref-pill"><span dir="ltr">{v.key}</span></a>
           : <span class="ref-pill wv-off"><span dir="ltr">{v.key}</span></span>}
         {v.surah && <span><span class="t-ar" lang="ar">{v.surah.nameAr}</span>{locale === 'en' && ` · ${v.surah.nameEn}`}</span>}
         {v.times > 1 && <span class="chip">{t('words.times', { n: v.times })}</span>}
-        {v.printed && <span class="text-xs">{t('words.printedRef', { p: v.printed })}</span>}
       </div>
-      {v.parts
-        ? <p class="quran word-verse" lang="ar">{v.parts.map((p) => (p.hit ? <mark>{p.part}</mark> : p.part))}</p>
-        : <p class="wv-none">{t(v.basmala ? 'words.basmala' : 'words.notInData')}</p>}
+      {v.arabic
+        ? <p class="quran word-verse" lang="ar"><QuranText text={v.arabic} hits={hitsIn(v.arabic)} /></p>
+        : <p class="wv-none">{t(v.basmala ? 'words.basmala' : 'search.verseNotIndexed')}</p>}
       {v.tr && <p class="translation wv-tr" lang={trLang!}>{v.tr}</p>}
-      {v.parts && (
+      {v.arabic && (
         <p class="wv-topics">
           <span>{t('words.inTopics')}</span>
           {v.topics.length === 0 && <span>{t('words.noTopics')}</span>}

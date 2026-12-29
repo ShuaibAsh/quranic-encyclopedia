@@ -12,6 +12,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:4321',
     channel: 'chrome',
+    serviceWorkers: 'block', // it would hide the failures that tests simulate; tested on its own
     permissions: ['clipboard-read', 'clipboard-write'],
   },
   projects: [

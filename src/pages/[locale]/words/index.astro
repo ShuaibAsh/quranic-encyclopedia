@@ -4,6 +4,9 @@
  * linked when transcribed. Letters are the Arabic alphabet in the book's order; no content is invented.
  */
 import Base from '../../../layouts/Base.astro';
+import SearchBox from '../../../components/SearchBox.astro';
+import Icon from '../../../components/Icon.astro';
+import { withBase } from '../../../lib/base';
 import Breadcrumbs from '../../../components/Breadcrumbs.astro';
 import { LOCALE_CODES, type Locale } from '../../../i18n/config';
 import { useT } from '../../../i18n/ui';
@@ -14,6 +17,8 @@ export function getStaticPaths() {
 }
 const locale = Astro.params.locale as Locale;
 const { t } = useT(locale);
+// The three examples are the book's own (English edition, vol. I, preface, pp. 18-19).
+const THEMES = { en: ['water', 'fire', 'river'], ur: ['ماء', 'النار', 'الانهار'], ar: ['ماء', 'النار', 'الأنهار'] }[locale];
 const byNumber = new Map(wordLetters.map((l) => [l.number, l]));
 ---
 <Base locale={locale} path="words/" title={t('words.title')} description={t('words.intro')}>
@@ -22,7 +27,22 @@ const byNumber = new Map(wordLetters.map((l) => [l.number, l]));
     <h1 class="h-display text-[1.75rem] md:text-[2.4rem] mt-6">{t('words.title')}</h1>
     {locale !== 'ar' && <p class="t-ar text-primary text-xl font-semibold mt-1 ltr:text-left" style="line-height:1.7" lang="ar">الفهرس الجامع لألفاظ القرآن</p>}
     <p class="mt-3 max-w-2xl text-[1.05rem] leading-relaxed">{t('words.intro')}</p>
-    <p class="mt-2 max-w-2xl text-sm text-muted">{t('words.source')}</p>
+    <div class="mt-6 max-w-2xl"><SearchBox locale={locale} wordsFirst placeholder={t('words.search')} /></div>
+
+    <section class="mt-10" aria-labelledby="use-h">
+      <h2 id="use-h" class="h-section">{t('words.useTitle')}</h2>
+      <dl class="uses mt-3">
+        <div>
+          <dt>{t('words.use1')}</dt>
+          <dd>{t('words.use1Text')} <a href={url.verse(locale, '2:153')} class="use-link">{t('words.useVerse')} <Icon name="arrow-next" size={13} /></a></dd>
+        </div>
+        <div><dt>{t('words.use2')}</dt><dd>{t('words.use2Text')}</dd></div>
+        <div>
+          <dt>{t('words.use3')}</dt>
+          <dd>{t('words.use3Text')} <span class="use-themes">{THEMES.map((w) => <a class="ref-pill" href={`${withBase(`/${locale}/search/`)}?q=${encodeURIComponent(w)}`} lang={locale === 'en' ? undefined : 'ar'}>{w}</a>)}</span></dd>
+        </div>
+      </dl>
+    </section>
 
     <section class="mt-10" aria-labelledby="letters-h">
       <h2 id="letters-h" class="h-section text-lg font-semibold">{t('words.letters')}</h2>
@@ -44,14 +64,21 @@ const byNumber = new Map(wordLetters.map((l) => [l.number, l]));
           );
         })}
       </ol>
-      {wordLetters.length > 0 && wordLetters.length < ARABIC_LETTERS.length && (
-        <p class="mt-4 text-sm text-muted">{t('words.pilot', { n: wordLetters.length })}</p>
-      )}
+      <p class="mt-6 max-w-2xl text-sm text-muted">{t('words.source')}</p>
     </section>
   </div>
 </Base>
 
 <style>
+  .uses > div { padding-block: 1rem; border-top: 1px solid var(--c-line); }
+  .uses > div:last-child { border-bottom: 1px solid var(--c-line); }
+  .uses dt { font-weight: 600; }
+  .uses dd { margin-top: 0.15rem; color: var(--c-muted); max-width: 42rem; }
+  .use-link { color: var(--c-primary); font-weight: 600; white-space: nowrap; text-decoration: none; }
+  .use-link:hover { text-decoration: underline; }
+  .use-themes { display: inline-flex; flex-wrap: wrap; gap: 0.4rem; vertical-align: middle; }
+  .use-themes [lang='ar'] { font-family: var(--f-arabic); }
+  @media (min-width: 48rem) { .uses > div { display: grid; grid-template-columns: 15rem 1fr; gap: 2rem; } .uses dd { margin-top: 0; } }
   .letter-tile {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35rem;
     height: 4.75rem; border-radius: 14px; background: var(--c-sunken);

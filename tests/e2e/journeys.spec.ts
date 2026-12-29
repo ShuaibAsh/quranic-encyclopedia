@@ -84,13 +84,28 @@ test('7. verse reference search opens the verse', async ({ page }) => {
 test('7b. valid but non-indexed verse is reported transparently', async ({ page }) => {
   await page.goto('/en/search/');
   await page.getByRole('combobox').fill('106:1');
-  await expect(page.locator('.qe-results')).toContainText('not indexed in the available encyclopedia data');
+  await expect(page.locator('.qe-results')).toContainText('not cited in any topic');
 });
 
 test('7c. full-text verse search ignores Arabic diacritics', async ({ page }) => {
   await page.goto('/ar/search/');
   await page.getByRole('combobox').fill('استعينوا بالصبر');
   await expect(page.locator('.qe-results')).toContainText('2:153');
+});
+
+test('7d. search knows equivalents, typing errors and the word index', async ({ page }) => {
+  await page.goto('/en/search/');
+  const box = page.getByRole('combobox');
+  const results = page.locator('.qe-results');
+  await box.fill('riba');
+  await expect(page.getByRole('option').first()).toContainText(/usury/i);
+  await expect(results).not.toContainText('tribal');
+  await box.fill('pateince');
+  await expect(results).toContainText('Showing results for “patience”');
+  await expect(page.getByRole('option').first()).toContainText('Patience');
+  const word = results.locator('a[href*="/words/"]').first();
+  await word.click();
+  await expect(page).toHaveURL(/\/en\/words\/\d+\/#w-\d+$/);
 });
 
 test('8. verse page lists every linked topic', async ({ page }) => {
@@ -168,4 +183,62 @@ test('word index: references remain when the verses cannot be loaded', async ({ 
   await page.route(/\/words\/21\/\d+\/$/, (r) => r.abort());
   await page.goto('/en/words/21/#w-40');
   await expect(page.locator('#w-40 [data-word-body] a').first()).toBeVisible();
+});
+
+test('words of a verse: tap a word, read its card, go to all its verses @mobile', async ({ page }) => {
+  await page.goto('/en/verses/2/153/');
+  const verse = page.locator('.verse .quran');
+  const before = await verse.textContent();
+  await expect(page.locator('[data-word-tip]')).toBeVisible();
+  const word = verse.locator('.w').first();
+  await word.click();
+  expect(await verse.textContent()).toBe(before); // the text itself never changes
+  const card = page.locator('[data-word-sheet]');
+  await expect(card.locator('.ws-meaning').first()).not.toBeEmpty();
+  await expect(card.locator('.ws-count').first()).toContainText(/Occurs/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-word-tip]')).toBeHidden(); // understood: not shown again
+  await word.click();
+  await card.locator('.btn').first().click();
+  await expect(page).toHaveURL(/\/en\/words\/\d+\/#w-\d+$/);
+  await expect(page.locator('.word[open] .word-verse mark').first()).toBeVisible({ timeout: 15_000 });
+});
+
+test('words of a verse: the Words button lists them, Escape closes', async ({ page }) => {
+  await page.goto(TOPIC);
+  await page.locator('.verse [data-words-of]').first().click();
+  const card = page.locator('[data-word-sheet]');
+  await expect.poll(() => card.locator('.ws-list li').count()).toBeGreaterThan(5);
+  await card.locator('.ws-list button').first().click();
+  await expect(card.locator('.ws-count')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(card).toBeHidden();
+});
+
+test('tab bar leads to the main sections without overflow @mobile', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'mobile only');
+  for (const l of ['en', 'ur', 'ar']) {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(`/${l}/`);
+    await page.locator('.tab-bar a').nth(3).click();
+    await expect(page).toHaveURL(`/${l}/words/`);
+    await expect(page.locator('.tab-bar [aria-current="page"]')).toHaveCount(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+  }
+});
+
+test.describe('installed app', () => {
+  test.use({ serviceWorkers: 'allow' });
+  test('manifest, and pages already read open offline', async ({ page, context }) => {
+    await page.goto('/ur/verses/2/153/');
+    const manifest = await page.evaluate(async () => (await fetch(document.querySelector<HTMLLinkElement>('link[rel=manifest]')!.href)).json());
+    expect(manifest).toMatchObject({ display: 'standalone', start_url: '/ur/', dir: 'rtl' });
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.locator('.verse .quran')).toBeVisible();
+    await page.goto('/ur/verses/3/3/');
+    await expect(page.locator('[data-retry]')).toBeVisible();
+  });
 });

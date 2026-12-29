@@ -16,7 +16,7 @@
         const label = copyBtn.querySelector('span');
         if (label) {
           const old = label.textContent;
-          label.textContent = copyBtn.dataset.copiedLabel ?? '✓';
+          label.textContent = document.body.dataset.copied ?? '✓';
           setTimeout(() => (label.textContent = old), 1500);
         }
       } catch {}

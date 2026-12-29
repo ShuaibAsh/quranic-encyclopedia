@@ -1,0 +1,21 @@
+---
+/** Verse text, unchanged; `nb` keeps a stop sign on the line of its word, `hits` marks words (positions) of the word index. */
+import { versePieces, type Token } from '../lib/verse-text';
+interface Props { text: string; hits?: Set<number> }
+const { text, hits } = Astro.props;
+/** Neighbouring unmarked tokens are joined, to keep the pages small. */
+const runs = (tokens: Token[]) => {
+  const out: { text: string; hit: boolean }[] = [];
+  for (const k of tokens) {
+    const hit = hits?.has(k.word) ?? false;
+    const last = out[out.length - 1];
+    if (last && !last.hit && !hit) last.text += k.text;
+    else out.push({ text: k.text, hit });
+  }
+  return out;
+};
+---
+{versePieces(text).map((p) => {
+  const inner = runs(p.tokens).map((r) => (r.hit ? <mark>{r.text}</mark> : r.text));
+  return p.keep ? <span class="nb">{inner}</span> : inner;
+})}

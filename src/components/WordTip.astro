@@ -1,0 +1,16 @@
+---
+/** One-line explanation above the verses, until it is dismissed or a word has been opened once (this device only). */
+import type { Locale } from '../i18n/config';
+import { useT } from '../i18n/ui';
+import Icon from './Icon.astro';
+interface Props { locale: Locale; class?: string }
+const { t } = useT(Astro.props.locale);
+---
+<div class:list={['word-tip', Astro.props.class]} data-word-tip hidden>
+  <Icon name="tap" size={22} class="text-primary" />
+  <p class="flex-1 min-w-0">{t('word.tip')}</p>
+  <button type="button" class="btn-ghost !text-primary !font-semibold" data-word-tip-ok>{t('word.tipOk')}</button>
+</div>
+<script is:inline>
+  (function () { try { if (!localStorage.getItem('qe-tip-words')) document.querySelector('[data-word-tip]').hidden = false; } catch (e) {} })();
+</script>

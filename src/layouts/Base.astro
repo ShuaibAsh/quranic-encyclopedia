@@ -6,6 +6,7 @@ import { site } from '../config/site';
 import { url } from '../lib/data';
 import { withBase } from '../lib/base';
 import SearchBox from '../components/SearchBox.astro';
+import Icon from '../components/Icon.astro';
 
 interface Props {
   locale: Locale;
@@ -15,9 +16,13 @@ interface Props {
   description?: string;
   /** Locales in which this page exists (defaults to all). */
   availableIn?: Locale[];
+  /** Bottom tab bar on phones and tablets; pages with a bottom bar of their own (topics) turn it off. */
+  tabs?: boolean;
+  /** Where the back button of the installed app leads when there is no history (defaults to home). */
+  back?: string;
 }
 
-const { locale, path, title, description, availableIn = LOCALE_CODES } = Astro.props;
+const { locale, path, title, description, availableIn = LOCALE_CODES, tabs = true, back } = Astro.props;
 const cfg = LOCALES[locale];
 const { t } = useT(locale);
 const localName = locale === 'ur' ? site.nameUr : locale === 'ar' ? site.nameAr : site.name;
@@ -34,13 +39,21 @@ const navItems = [
   { key: 'bookmarks', href: withBase(`/${locale}/bookmarks/`), label: t('bookmarks.title') },
   { key: 'about', href: url.about(locale), label: t('nav.about') },
 ];
+const tabItems = [
+  { key: 'home', icon: 'home', href: url.home(locale), label: t('nav.home') },
+  { key: 'browse', icon: 'book', href: url.chapters(locale), label: t('nav.browse') },
+  { key: 'search', icon: 'search', href: url.search(locale), label: t('nav.search') },
+  { key: 'words', icon: 'words', href: url.words(locale), label: t('nav.wordsShort') },
+  { key: 'bookmarks', icon: 'bookmark', href: withBase(`/${locale}/bookmarks/`), label: t('nav.saved') },
+] as const;
+const isRoot = ['', 'chapters/', 'search/', 'words/', 'bookmarks/'].includes(path);
 ---
 
 <!doctype html>
 <html lang={cfg.htmlLang} dir={cfg.dir}>
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{fullTitle}</title>
     <meta name="description" content={desc} />
     {!site.publicRelease && <meta name="robots" content="noindex, nofollow" />}
@@ -51,18 +64,22 @@ const navItems = [
     <meta property="og:description" content={desc} />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content={cfg.ogLocale} />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" />
     <link rel="icon" type="image/png" sizes="32x32" href={withBase("/icons/favicon-32.png")} />
     <link rel="icon" type="image/png" sizes="48x48" href={withBase("/icons/favicon-48.png")} />
     <link rel="icon" type="image/png" sizes="192x192" href={withBase("/icons/icon-192.png")} />
+    <link rel="manifest" href={withBase(`/${locale}/manifest.webmanifest`)} />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content={localName} />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="apple-touch-icon" href={withBase("/apple-touch-icon.png")} />
     <script is:inline>
       (function () {
         var d = document.documentElement;
         try {
           var th = localStorage.getItem('qe-theme');
-          if (th === 'dark' || (!th && matchMedia('(prefers-color-scheme: dark)').matches)) d.dataset.theme = 'dark';
+          if (th === 'dark' || (!th && matchMedia('(prefers-color-scheme: dark)').matches)) { d.dataset.theme = 'dark'; document.querySelector('meta[name=theme-color]').content = '#121417'; }
           var p = JSON.parse(localStorage.getItem('qe-prefs') || '{}');
           if (p.hideTranslation) d.setAttribute('data-hide-translation', '');
           if (p.quranSize) d.style.setProperty('--quran-size', p.quranSize + 'rem');
@@ -72,11 +89,12 @@ const navItems = [
     </script>
     <slot name="head" />
   </head>
-  <body>
+  <body class={tabs ? 'has-tabs' : undefined} data-copied={t('verse.copied')} data-save={t('bookmarks.add')} data-saved={t('bookmarks.remove')}>
     <a class="skip-link" href="#main">{t('nav.skip')}</a>
 
-    <header class="sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur-sm" style="view-transition-name: site-header">
+    <header class="site-header sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur-sm" style="view-transition-name: site-header">
       <div class="container-x flex items-center gap-2 sm:gap-3 h-[4.25rem]">
+        {!isRoot && <a href={back ?? url.home(locale)} class="btn-icon app-back" data-back aria-label={t('nav.back')}><Icon name="arrow-prev" size={18} /></a>}
         <a href={url.home(locale)} class="flex items-center gap-2.5 no-underline min-w-0 shrink-0" aria-label={localName}>
           <img class="logo-tile" src={withBase("/icons/logo-96.png")} alt="" width="36" height="36" decoding="async" />
           <span class="hidden min-[560px]:flex flex-col min-w-0 leading-tight">
@@ -92,13 +110,13 @@ const navItems = [
         <div class="flex-1 min-w-0 flex justify-end lg:justify-center">
           {showHeaderSearch && (
             <div class="hidden md:block w-full max-w-sm">
-              <SearchBox locale={locale} size="sm" verseLimit={4} />
+              <SearchBox locale={locale} size="sm" />
             </div>
           )}
         </div>
 
-        <a class:list={['btn-icon', showHeaderSearch ? 'md:hidden' : 'hidden']} href={url.search(locale)} aria-label={t('nav.search')}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+        <a class:list={['btn-icon', showHeaderSearch && !tabs ? 'md:hidden' : 'hidden']} href={url.search(locale)} aria-label={t('nav.search')}>
+          <Icon name="search" size={18} />
         </a>
 
         <nav aria-label={t('nav.language')} class="lang-switch">
@@ -120,14 +138,14 @@ const navItems = [
           }
         </nav>
 
-        <button type="button" class="btn-icon" id="theme-toggle" aria-label={t('nav.theme')}>
-          <svg class="theme-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path></svg>
-          <svg class="theme-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
+        <button type="button" class="btn-icon !hidden lg:!inline-grid" data-theme-toggle aria-label={t('nav.theme')}>
+          <Icon name="moon" size={17} class="theme-moon" />
+          <Icon name="sun" size={17} class="theme-sun" />
         </button>
 
         <details class="lg:hidden relative" id="mobile-menu">
           <summary class="btn-icon" aria-label={t('nav.menu')}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+            <Icon name="menu" size={18} />
           </summary>
           <nav aria-label={t('nav.menu')} class="absolute end-0 mt-2 w-60 card p-2 flex flex-col gap-0.5" style="box-shadow:var(--shadow-pop)">
             <a class="row-link" href={url.home(locale)} aria-current={section === 'home' ? 'page' : undefined}>{t('nav.home')}</a>
@@ -136,6 +154,7 @@ const navItems = [
             <a class="row-link" href={url.search(locale)} aria-current={section === 'search' ? 'page' : undefined}>{t('nav.search')}</a>
             <a class="row-link" href={withBase(`/${locale}/bookmarks/`)} aria-current={section === 'bookmarks' ? 'page' : undefined}>{t('bookmarks.title')}</a>
             <a class="row-link" href={url.about(locale)} aria-current={section === 'about' ? 'page' : undefined}>{t('nav.about')}</a>
+            <button type="button" class="row-link w-full text-start cursor-pointer" data-theme-toggle>{t('nav.theme')}</button>
           </nav>
         </details>
       </div>
@@ -173,21 +192,56 @@ const navItems = [
       </div>
     </footer>
 
+    {tabs && (
+      <nav class="tab-bar lg:hidden" aria-label={t('nav.tabs')}>
+        {tabItems.map((it) => (
+          <a href={it.href} aria-current={section === it.key ? 'page' : undefined}><Icon name={it.icon} size={22} /><span>{it.label}</span></a>
+        ))}
+      </nav>
+    )}
+
     <script>
+      import { withBase } from '../lib/base';
       const root = document.documentElement;
       const toggleTheme = () => {
         const dark = root.dataset.theme !== 'dark';
         if (dark) root.dataset.theme = 'dark';
         else delete root.dataset.theme;
+        document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = dark ? '#121417' : '#ffffff';
         try { localStorage.setItem('qe-theme', dark ? 'dark' : 'light'); } catch {}
       };
-      document.querySelectorAll('#theme-toggle').forEach((b) => b.addEventListener('click', toggleTheme));
+      document.querySelectorAll('[data-theme-toggle]').forEach((b) => b.addEventListener('click', toggleTheme));
       const menu = document.getElementById('mobile-menu') as HTMLDetailsElement | null;
       document.addEventListener('click', (e) => { if (menu?.open && !menu.contains(e.target as Node)) menu.open = false; });
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu?.open) { menu.open = false; menu.querySelector('summary')?.focus(); } });
       document.querySelectorAll<HTMLAnchorElement>('[data-set-locale]').forEach((a) =>
         a.addEventListener('click', () => { try { localStorage.setItem('qe-locale', a.dataset.setLocale!); } catch {} }),
       );
+
+      // Installed app: there is no browser back button.
+      document.querySelector('[data-back]')?.addEventListener('click', (e) => {
+        if (document.referrer.startsWith(location.origin) && history.length > 1) { e.preventDefault(); history.back(); }
+      });
+      // "/" goes to the search box, as on most reference sites.
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest('input, textarea, dialog')) return;
+        const box = [...document.querySelectorAll<HTMLInputElement>('.qe-search input')].find((i) => i.offsetParent);
+        if (box) { e.preventDefault(); box.focus(); }
+      });
+      // Bottom sheets close when pulled down by their header.
+      for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog.qe-sheet')) {
+        const grip = dialog.querySelector<HTMLElement>('[data-sheet-grip]');
+        let from: number | null = null;
+        grip?.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && !(e.target as Element).closest('a, button')) { from = e.clientY; grip.setPointerCapture(e.pointerId); } });
+        grip?.addEventListener('pointermove', (e) => { if (from !== null) dialog.style.transform = `translateY(${Math.max(0, e.clientY - from)}px)`; });
+        const end = (e: PointerEvent) => { if (from === null) return; const pulled = e.clientY - from; from = null; dialog.style.transform = ''; if (pulled > 80) dialog.close(); };
+        grip?.addEventListener('pointerup', end);
+        grip?.addEventListener('pointercancel', () => { from = null; dialog.style.transform = ''; });
+      }
+      // Pages already read stay available without a connection (src/pages/sw.js.ts).
+      if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+        addEventListener('load', () => { navigator.serviceWorker.register(withBase('/sw.js'), { scope: withBase('/') }).catch(() => {}); });
+      }
     </script>
   </body>
 </html>

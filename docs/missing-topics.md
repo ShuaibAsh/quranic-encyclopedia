@@ -62,8 +62,7 @@ give the exact list (224 topics in all).
 
 - **Added: 158 topics** — every gap except vol. IV. They are kept in the
   git-ignored `data/raw/supplement/topics.json` and merged by
-  `npm run data:import`. Each page says the topic was transcribed from the
-  printed edition and awaits review.
+  `npm run data:import`. The pages show no note about it (owner's decision, 2026-12-26); the origin is kept in the dataset (`printed`, `added`).
   - Verse references were read from the scans and checked against the
     translation in `verses.json`. 17 were corrected (OCR or printing errors)
     and 18 match only partly; all are listed in `issues.json`.

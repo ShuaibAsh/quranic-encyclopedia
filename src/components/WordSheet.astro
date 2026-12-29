@@ -1,0 +1,213 @@
+---
+/**
+ * Tap a word of a verse → its meaning, how often it occurs, and the way to all its verses (word index).
+ * A bottom sheet on phones, a small panel beside the word on wide screens. Two views: one word, or all the words of a verse
+ * (the "Words" button, which is also the keyboard and screen-reader route: the verse itself stays plain text for them).
+ */
+import type { Locale } from '../i18n/config';
+import { useT } from '../i18n/ui';
+import Icon from './Icon.astro';
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const { t } = useT(locale);
+const labels = {
+  list: t('word.listTitle'), times: t('word.times'), once: t('word.once'), also: t('word.also'), all: t('word.seeAll'),
+  entry: t('word.seeEntry'), ofVerse: t('word.allOfVerse'), none: t('word.none'), error: t('word.error'), x: t('words.times'),
+};
+---
+<dialog class="qe-sheet word-sheet" data-word-sheet data-locale={locale} data-labels={JSON.stringify(labels)} aria-label={t('verse.words')}>
+  <div class="word-sheet-head" data-sheet-grip>
+    <h2 data-ws-title class="min-w-0 flex-1" tabindex="-1" autofocus></h2>
+    <button type="button" class="btn-icon shrink-0" data-ws-close aria-label={t('nav.close')}><Icon name="close" size={18} /></button>
+  </div>
+  <div class="word-sheet-body" data-ws-body aria-live="polite"></div>
+</dialog>
+<p class="word-toast" data-word-toast role="status"></p>
+
+<script>
+  import { withBase } from '../lib/base';
+  import type { WordCards } from '../pages/word-cards/[surah]/[ten].json';
+
+  const sheet = document.querySelector<HTMLDialogElement>('[data-word-sheet]')!;
+  const L = JSON.parse(sheet.dataset.labels!) as Record<string, string>;
+  const locale = sheet.dataset.locale!;
+  const title = sheet.querySelector<HTMLElement>('[data-ws-title]')!;
+  const body = sheet.querySelector<HTMLElement>('[data-ws-body]')!;
+  const toast = document.querySelector<HTMLElement>('[data-word-toast]')!;
+  const wide = matchMedia('(min-width: 64rem)');
+
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '', lang = ''): HTMLElementTagNameMap[K] => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    if (lang) n.lang = lang;
+    return n;
+  };
+
+  // --- data
+  const cache = new Map<string, Promise<WordCards>>();
+  const load = (key: string) => {
+    const [s, a] = key.split(':').map(Number) as [number, number];
+    const path = withBase(`/word-cards/${s}/${Math.floor(a / 10)}.json`);
+    if (!cache.has(path)) {
+      const p = fetch(path).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<WordCards>; });
+      p.catch(() => cache.delete(path));
+      cache.set(path, p);
+    }
+    return cache.get(path)!;
+  };
+
+  // --- words of the verses: wrapped when they come near the screen; the text is unchanged
+  const wrap = (p: HTMLElement) => {
+    const linked = new Set(p.dataset.w!.split(' ').map(Number));
+    let word = 0;
+    const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+    const texts: Text[] = [];
+    while (walker.nextNode()) texts.push(walker.currentNode as Text);
+    for (const t of texts) {
+      const parts = t.data.split(/(\s+)/).filter(Boolean).map((s) => {
+        if (/^\s/.test(s)) return document.createTextNode(s);
+        const span = el('span', linked.has(word) ? 'w' : 'w0', s);
+        span.dataset.i = String(word++);
+        return span;
+      });
+      t.replaceWith(...parts);
+    }
+  };
+  const near = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { near.unobserve(e.target); wrap(e.target as HTMLElement); }
+  }, { rootMargin: '400px' });
+  document.querySelectorAll<HTMLElement>('.quran[data-w]').forEach((p) => near.observe(p));
+
+  // --- views
+  const meanings = (box: HTMLElement, en: string | 0, ur: string | 0) => {
+    if (ur && locale !== 'en') { const m = el('p', 'ws-meaning t-ur', '', 'ur'); m.append(el('bdi', '', ur)); box.append(m); }
+    if (en && (locale !== 'ur' || !ur)) { const m = el('p', 'ws-meaning t-en', '', 'en'); m.append(el('bdi', '', en)); box.append(m); }
+  };
+  const verseLink = (key: string) => {
+    const a = el('a', 'ref-pill');
+    a.href = withBase(`/${locale}/verses/${key.replace(':', '/')}/`);
+    const s = el('span', '', key); s.dir = 'ltr'; a.append(s);
+    return a;
+  };
+  const showWord = (d: WordCards, key: string, ids: string[]) => {
+    title.className = 'min-w-0 flex-1 ws-word';
+    title.lang = 'ar';
+    title.textContent = d.e[ids[0]!]![0];
+    body.replaceChildren();
+    for (const id of ids) {
+      const [word, count, en, ur, refs] = d.e[id]!;
+      const box = el('section', 'ws-entry');
+      if (ids.length > 1 && word !== title.textContent) box.append(el('p', 'ws-word', word, 'ar'));
+      meanings(box, en, ur);
+      box.append(el('p', 'ws-count', count === 1 ? L.once : L.times!.replace('{n}', String(count))));
+      const others = refs.filter((r) => r !== key).slice(0, 4);
+      if (others.length) { const row = el('p', 'ws-refs'); row.append(el('span', '', L.also), ...others.map(verseLink)); box.append(row); }
+      const [letter, n] = id.split('-');
+      const go = el('a', 'btn w-full', count > 1 ? L.all : L.entry);
+      go.href = withBase(`/${locale}/words/${letter}/#w-${n}`);
+      box.append(go);
+      body.append(box);
+    }
+    const back = el('button', 'btn-ghost ws-all', L.ofVerse);
+    back.type = 'button';
+    back.addEventListener('click', () => { showList(d, key); body.querySelector('button')?.focus(); });
+    body.append(back);
+    body.scrollTop = 0;
+  };
+  const showList = (d: WordCards, key: string) => {
+    title.className = 'min-w-0 flex-1 ws-list-title';
+    title.removeAttribute('lang');
+    const [before, after] = L.list!.split('{v}');
+    const ref = el('bdi', '', key); ref.dir = 'ltr';
+    title.replaceChildren(before!, ref, after!);
+    const list = el('ol', 'ws-list');
+    const done = new Set<string>();
+    for (const [, ...ids] of d.v[key.split(':')[1]!] ?? []) {
+      const id = ids.join(' ');
+      if (done.has(id)) continue; // a word repeated in the verse is listed once
+      done.add(id);
+      const [word, count, en, ur] = d.e[String(ids[0])]!;
+      const li = el('li');
+      const btn = el('button', 'row-link w-full text-start');
+      btn.type = 'button';
+      const gloss = el('span', 'ws-gloss flex-1 min-w-0');
+      meanings(gloss, en, ur);
+      btn.append(el('span', 'ws-row-word', word, 'ar'), gloss, el('span', 'count', L.x!.replace('{n}', String(count))));
+      btn.addEventListener('click', () => { showWord(d, key, ids as string[]); body.querySelector('a')?.focus({ preventScroll: true }); place(anchor); });
+      li.append(btn);
+      list.append(li);
+    }
+    body.replaceChildren(list);
+    body.scrollTop = 0;
+    place(anchor);
+  };
+
+  // --- opening
+  let anchor: Element | null = null;
+  /** Wide screens: beside the word, inside the window. Phones: the sheet's own place at the bottom. */
+  const place = (at: Element | null) => {
+    sheet.removeAttribute('style');
+    if (!at) return;
+    const r = at.getBoundingClientRect();
+    if (!wide.matches) {
+      // Keep the word in sight above the sheet.
+      const hidden = r.bottom + 16 - (innerHeight - sheet.offsetHeight);
+      if (hidden > 0 && at.classList.contains('w')) scrollBy({ top: Math.min(hidden, r.top - 80), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      return;
+    }
+    const { offsetWidth: w, offsetHeight: h } = sheet;
+    const below = r.bottom + 8 + h <= innerHeight - 8;
+    sheet.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+    sheet.style.top = `${below ? r.bottom + 8 : Math.max(8, r.top - 8 - h)}px`;
+  };
+  const learned = () => { try { localStorage.setItem('qe-tip-words', '1'); } catch {} };
+  const hideTip = () => { const tip = document.querySelector<HTMLElement>('[data-word-tip]'); if (tip) tip.hidden = true; };
+  let timer = 0;
+  const say = (text: string) => { toast.textContent = text; toast.classList.add('is-on'); clearTimeout(timer); timer = window.setTimeout(() => toast.classList.remove('is-on'), 2600); };
+
+  async function open(key: string, at: HTMLElement, position?: string) {
+    at.classList.add('is-on');
+    try {
+      const d = await load(key);
+      const ids = position === undefined ? null : d.v[key.split(':')[1]!]!.find(([i]) => String(i) === position)?.slice(1) as string[] | undefined;
+      if (ids === undefined) return say(L.none!);
+      anchor = at;
+      if (ids) showWord(d, key, ids); else showList(d, key);
+      if (!sheet.open) sheet.showModal();
+      place(at);
+      if (ids) learned();
+    } catch {
+      say(L.error!);
+    } finally {
+      if (!sheet.open) at.classList.remove('is-on');
+    }
+  }
+  sheet.addEventListener('close', () => {
+    // Not sooner: the verse would move under the finger.
+    try { if (localStorage.getItem('qe-tip-words')) hideTip(); } catch {}
+    document.querySelectorAll('.w.is-on, [data-words-of].is-on').forEach((w) => w.classList.remove('is-on')); });
+  sheet.querySelector('[data-ws-close]')!.addEventListener('click', () => sheet.close());
+  sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
+  wide.addEventListener('change', () => { if (sheet.open) place(anchor); });
+
+  const keyOf = (n: Element) => n.closest<HTMLElement>('[data-verse]')?.dataset.verse;
+  // The data starts loading when the finger goes down: the card is usually ready when it goes up.
+  document.addEventListener('pointerdown', (e) => {
+    const w = (e.target as Element).closest?.('.quran .w, [data-words-of]');
+    const key = w && keyOf(w) || (w as HTMLElement | null)?.dataset.wordsOf;
+    if (key) load(key).catch(() => {});
+  }, { passive: true });
+  document.addEventListener('click', (e) => {
+    const target = e.target as Element;
+    const btn = target.closest<HTMLElement>('[data-words-of]');
+    if (btn) return void open(btn.dataset.wordsOf!, btn);
+    if (target.closest('[data-word-tip-ok]')) { learned(); return hideTip(); }
+    const w = target.closest<HTMLElement>('.quran .w, .quran .w0');
+    if (!w || getSelection()?.isCollapsed === false) return; // the reader is selecting text
+    const key = keyOf(w);
+    if (!key) return;
+    if (w.classList.contains('w')) open(key, w, w.dataset.i!);
+    else if (/[\u0621-\u064A\u0671-\u06D3]/.test(w.textContent!)) say(L.none!);
+  });
+</script>

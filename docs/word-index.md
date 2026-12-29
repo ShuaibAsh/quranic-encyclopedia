@@ -76,7 +76,7 @@ Scripts: `scripts/word-index/batch/` (`build` → `gloss` → `ur` → `align` �
 with `WORD_INDEX_WORK` set to the folder holding the OCR output). The decisions taken by eye are in the git-ignored
 `data/raw/index/work/vol7-decisions.py`.
 
-### Printing errors corrected (the page shows "Printed in the book as …")
+### Printing errors corrected (recorded here only: the site shows no editorial notes, owner's decision 2026-12-26)
 
 | Headword | Printed | Read as |
 | --- | --- | --- |
@@ -92,7 +92,7 @@ with `WORD_INDEX_WORK` set to the folder holding the OCR output). The decisions 
 
 ### Kept as printed
 
-- Counts that differ from the references listed (17 headwords, e.g. قال 529/528, القربى 16/13, قومها 9/11): the page says so.
+- Counts that differ from the references listed (17 headwords, e.g. قال 529/528, القربى 16/13, قومها 9/11): recorded here only, not on the site.
 - Several references with no printed count: the count shown is the number of references (raw `uncounted`).
 - References whose verse does not contain the word: 37:168 (عندنا) under بالعباد, 70:9 (كالعهن) under بعهدهم, 12:51
   (راودتن) under ران, and the inflected forms 7:13, 7:119, 12:32 under صاغرون. (2:65 does contain خاسئين, in a spelling the
@@ -169,3 +169,14 @@ entries fold open to their verses, with the word marked and the topics each vers
 The verses are HTML fragments (`/{locale}/words/{n}/{part}/`, about 60 references each) fetched when an entry is opened;
 an entry with more verses than that is spread over several fragments, loaded with a "Show more verses" button;
 without JavaScript, or if the fetch fails, the linked references are shown.
+
+## From a verse to the index
+
+- Words of a verse that have an entry open a card (`src/components/WordSheet.astro`): meaning, number of occurrences, a few other
+  verses, and the link to all of them. The "Words" button lists all the entries of the verse (keyboard and screen-reader route).
+- `src/lib/word-links.ts` decides which word belongs to which entry. It compares vowels first (الله has three entries by case), then
+  spelling. Doubtful cases give no link. About 43,000 of 80,000 words are linked; most others are particles and pronouns, which the
+  book does not list as such. A word with several entries (about 60 cases) shows them all.
+- The pages only carry the positions (`data-w`). The cards come from `/word-cards/{surah}/{ten}.json`, fetched when a word is touched.
+- The uses explained on the index page are those of the book's preface (English edition, vol. I, pp. 18-19); water, fire and river
+  are its own examples.

@@ -8,6 +8,7 @@ import type { Category, Chapter, Dataset, Localised, Surah, Topic, Verse, WordEn
 import { LOCALES, type Locale } from '../i18n/config.ts';
 import { idSlug } from './text.ts';
 import { useT } from '../i18n/ui.ts';
+import { entriesByVerse, linkWords, type WordRef } from './word-links.ts';
 
 const dir = join(process.cwd(), 'data/processed');
 const dataset = JSON.parse(readFileSync(join(dir, 'dataset.json'), 'utf8')) as Dataset;
@@ -40,6 +41,18 @@ export function wordParts(letter: WordLetter): WordEntry[][] {
     size += keys.length;
   }
   return parts;
+}
+const byVerse = entriesByVerse(wordLetters);
+const linkCache = new Map<string, Map<number, WordRef[]>>();
+/** Words of a verse (positions) that have an entry in the word index. */
+export function verseWordLinks(key: string): Map<number, WordRef[]> {
+  let links = linkCache.get(key);
+  if (!links) {
+    const arabic = verseByKey.get(key)?.arabic;
+    links = arabic ? linkWords(arabic, byVerse.get(key) ?? []) : new Map();
+    linkCache.set(key, links);
+  }
+  return links;
 }
 /** The 28 letters of the index, in the book's order (al-Fihris al-Jāmiʿ, vols 6–8). */
 export const ARABIC_LETTERS = ['ا', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د', 'ذ', 'ر', 'ز', 'س', 'ش', 'ص', 'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ق', 'ك', 'ل', 'م', 'ن', 'ه', 'و', 'ي'];

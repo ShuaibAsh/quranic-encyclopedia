@@ -1,0 +1,13 @@
+---
+/** Footnotes printed under this verse in the book, in the language of the translation above. Plain text, as transcribed. */
+import type { VerseNote } from '../schemas/processed';
+interface Props { notes?: VerseNote[]; lang: 'en' | 'ur' }
+const { notes, lang } = Astro.props;
+/** Quranic words quoted between ﴿ ﴾ keep an Arabic face inside the Urdu text. */
+const parts = (s: string) => s.split(/(﴿[^﴾]*﴾)/);
+---
+{notes?.length ? (
+  <div class="verse-notes" lang={lang} dir={lang === 'ur' ? 'rtl' : 'ltr'}>
+    {notes.map((x) => <p>{x.mark && <span class="verse-note-mark">{x.mark}</span>}{parts(x.text).map((s) => (s.startsWith('﴿') ? <span lang="ar">{s}</span> : s))}</p>)}
+  </div>
+) : null}

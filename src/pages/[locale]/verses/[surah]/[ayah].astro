@@ -1,11 +1,16 @@
 ---
+import QuranText from '../../../../components/QuranText.astro';
+import Icon from '../../../../components/Icon.astro';
+import WordSheet from '../../../../components/WordSheet.astro';
+import WordTip from '../../../../components/WordTip.astro';
+import VerseNotes from '../../../../components/VerseNotes.astro';
 import Base from '../../../../layouts/Base.astro';
 import Breadcrumbs from '../../../../components/Breadcrumbs.astro';
 import VerseActions from '../../../../components/VerseActions.astro';
 import { LOCALES, LOCALE_CODES, type Locale } from '../../../../i18n/config';
 import { useT } from '../../../../i18n/ui';
 import { site } from '../../../../config/site';
-import { categoryById, chapterById, chapterTitle, verifiedChapterTitle, displayTitle, siblings, surahByNumber, topicById, url, verses } from '../../../../lib/data';
+import { categoryById, chapterById, chapterTitle, verifiedChapterTitle, displayTitle, siblings, surahByNumber, topicById, url, verses, verseWordLinks } from '../../../../lib/data';
 import PrevNext from '../../../../components/PrevNext.astro';
 import BookmarkButton from '../../../../components/BookmarkButton.astro';
 import type { Verse } from '../../../../schemas/processed';
@@ -22,6 +27,7 @@ const ref = verse.key;
 const own = LOCALES[locale].translation;
 const trOrder: ('en' | 'ur')[] = own === 'ur' ? ['ur', 'en'] : ['en', 'ur'];
 const { prev, next } = siblings(verses, verse);
+const wordPositions = [...verseWordLinks(verse.key).keys()].join(' ') || undefined;
 const linked = verse.topicIds.map((id) => {
   const tp = topicById.get(id)!;
   const ch = chapterById.get(tp.chapterId)!;
@@ -45,26 +51,29 @@ const copyText = [verse.arabic, own ? verse.translations[own] : null, `— ${ref
         <p class="mt-1 text-muted">{t('verse.surah')} {verse.surah} · <span class="t-ar text-ink">{surah.nameAr}</span>{locale === 'en' && <span> · {surah.nameEn}</span>}</p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <BookmarkButton locale={locale} kind="verse" id={ref} path={`verses/${verse.surah}/${verse.ayah}/`} titles={{ en: `${surah.nameEn} ${ref}`, ur: `${surah.nameAr} ${ref}`, ar: `${surah.nameAr} ${ref}` }} />
-        <button type="button" class="btn-outline" data-copy={copyText} data-copied-label={t('verse.copied')}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg>
+        {wordPositions && <button type="button" class="btn-outline" data-words-of={ref} aria-haspopup="dialog"><Icon name="words" size={15} /><span>{t('verse.words')}</span></button>}
+        <BookmarkButton locale={locale} kind="verse" id={ref} names={[surah.nameEn, surah.nameAr]} />
+        <button type="button" class="btn-outline" data-copy={copyText}>
+          <Icon name="copy" size={15} />
           <span>{t('verse.copy')}</span>
         </button>
         <button type="button" class="btn-outline" data-share={url.verse(locale, ref)} data-share-title={ref}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"></path></svg>
+          <Icon name="share" size={15} />
           <span>{t('verse.share')}</span>
         </button>
       </div>
     </header>
 
-    <section class="verse card mt-6 p-5 md:p-8">
-      {verse.arabic ? <p class="quran text-ink" lang="ar">{verse.arabic}</p> : <p class="text-sm text-accent-text">{t('verse.arabicMissing')}</p>}
+    <WordTip locale={locale} class="mt-6" />
+    <section class="verse card mt-6 p-5 md:p-8" data-verse={ref}>
+      {verse.arabic ? <p class="quran text-ink" lang="ar" data-w={wordPositions}><QuranText text={verse.arabic} /></p> : <p class="text-sm text-accent-text">{t('verse.arabicMissing')}</p>}
       {trOrder.map((l) => (
         <div class="mt-6 pt-5 border-t border-line">
           <p class="text-xs font-semibold text-muted mb-1.5">{trLabel(l)}</p>
           {verse.translations[l]
             ? <p class:list={['translation leading-relaxed', l === 'ur' ? 't-ur text-[1.08rem]' : 't-en', own && l !== own && 'text-muted']} lang={l}>{verse.translations[l]}</p>
             : <p class="text-sm text-muted">{t('verse.translationMissing')}</p>}
+          <VerseNotes notes={verse.notes?.[l]} lang={l} />
         </div>
       ))}
     </section>
@@ -100,4 +109,5 @@ const copyText = [verse.arabic, own ? verse.translations[own] : null, `— ${ref
     />
   </div>
   <VerseActions />
+  <WordSheet locale={locale} />
 </Base>

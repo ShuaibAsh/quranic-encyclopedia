@@ -18,7 +18,11 @@ Typography (self-hosted via Fontsource, OFL licences, no third-party requests):
 - Arabic UI: Noto Sans Arabic; Arabic headings and titles: Noto Naskh Arabic.
 - Urdu: Noto Nastaliq Urdu (line-height ≥ 2).
 - Quranic text: Noto Naskh Arabic, `.quran` class, size controlled by `--quran-size` (reader preference).
-  The source uses Indo-Pak orthography; a dedicated Indo-Pak Quran font can replace it later by changing `--f-quran`.
+  The source uses Indo-Pak orthography. The Urdu pages show verses and Quranic words in **QE IndoPak**
+  (`src/assets/fonts/qe-indopak.woff2`), a modified DigitalKhatt IndoPak (OFL 1.1, licence in `public/fonts/OFL.txt`).
+  Rebuild it with `scripts/build-indopak-font.py`, which lists every change. The text itself is untouched.
 
 Principles: generous whitespace, editorial lists rather than cards, 1px lines, no shadows except dropdowns, no decorative motion.
 Classes: `.h-display`, `.eyebrow`, `.chip`, `.btn-ghost`, `.index-list`, `.quran`, `.translation`, `.t-ar/.t-ur/.t-en` (mixed-script spans).
+- Words of a verse carry no underline: it would run into the vowel signs. A hover tint, a one-time tip above the verses and the
+  "Words" button show that they open.

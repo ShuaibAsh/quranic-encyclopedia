@@ -28,7 +28,7 @@ type AboutText = {
   bookTitle: string; book1: string; book2: string;
   volumesTitle: string; volumesIntro: string; chaptersRange: (a: number, b: number) => string;
   scriptTitle: string; script: string;
-  siteTitle: string; siteNoWords: string;
+  siteTitle: string;
   edition: string; team: string; preface: string;
   source: string;
   prefaceTitle: string; prefaceIntro: string; prefaceMore: string; prefaceGap: string; verseLink: string;
@@ -50,7 +50,6 @@ export const ABOUT: Record<Locale, AboutText> = {
     scriptTitle: 'Qur’anic script',
     script: 'The printed encyclopedia uses the script of the Mushaf al-Madina, widespread in the Arab world, rather than the Majidi script common in the Indian subcontinent; its pause marks follow that script.',
     siteTitle: 'This website',
-    siteNoWords: 'The index of Qur’anic words (volumes six to eight) is not part of this website.',
     edition: 'English edition',
     team: 'Translation and compilation',
     preface: 'Preface',
@@ -71,7 +70,6 @@ export const ABOUT: Record<Locale, AboutText> = {
     scriptTitle: 'رسم الخط',
     script: 'مطبوعہ انسائیکلوپیڈیا میں مصحفِ مدینہ کا رسم الخط استعمال ہوا ہے جو عرب ممالک میں رائج ہے، نہ کہ برصغیر میں رائج مجیدی رسم الخط؛ چنانچہ رموزِ اوقاف بھی اسی کے مطابق ہیں۔',
     siteTitle: 'یہ ویب سائٹ',
-    siteNoWords: 'قرآنی الفاظ کا اشاریہ (جلد ششم تا ہشتم) اس ویب سائٹ میں شامل نہیں۔',
     edition: 'انگریزی ایڈیشن',
     team: 'ترجمہ و ترتیب',
     preface: 'مقدمہ',
@@ -92,7 +90,6 @@ export const ABOUT: Record<Locale, AboutText> = {
     scriptTitle: 'رسم المصحف',
     script: 'اعتمدت الموسوعة المطبوعة رسم مصحف المدينة النبوية المنتشر في البلاد العربية، لا الرسم المجيدي المنتشر في شبه القارة الهندية، ولذلك جاءت علامات الوقف وفقًا له.',
     siteTitle: 'هذا الموقع',
-    siteNoWords: 'لا يتضمن هذا الموقع فهرس ألفاظ القرآن (المجلدات من السادس إلى الثامن).',
     edition: 'الطبعة الإنجليزية',
     team: 'الترجمة والإعداد',
     preface: 'المقدمة',

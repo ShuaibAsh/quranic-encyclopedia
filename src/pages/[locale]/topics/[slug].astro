@@ -6,6 +6,8 @@ import VerseCard from '../../../components/VerseCard.astro';
 import VerseActions from '../../../components/VerseActions.astro';
 import ReadingPrefs from '../../../components/ReadingPrefs.astro';
 import BookmarkButton from '../../../components/BookmarkButton.astro';
+import WordSheet from '../../../components/WordSheet.astro';
+import WordTip from '../../../components/WordTip.astro';
 import Icon from '../../../components/Icon.astro';
 import { CONTENT_TEXT_CLASS, LOCALES, LOCALE_CODES, type Locale } from '../../../i18n/config';
 import { useT } from '../../../i18n/ui';
@@ -39,8 +41,8 @@ const positionText = t('topic.position', { i: pos, n: siblingTopics.length });
 const prevLabel = prev ? displayTitle(prev.title, locale) : null;
 const nextLabel = next ? displayTitle(next.title, locale) : null;
 ---
-<Base locale={locale} path={`topics/${idSlug(topic.id, topic.slug)}/`} title={title.text} description={description}>
-  <div class="container-x pt-6 md:pt-8 pb-20 lg:pb-0">
+<Base locale={locale} path={`topics/${idSlug(topic.id, topic.slug)}/`} title={title.text} description={description} tabs={false} back={groupHref}>
+  <div class="container-x pt-6 md:pt-8">
     <div class="hidden md:block"><Breadcrumbs items={[
       { label: t('nav.home'), href: url.home(locale) },
       verifiedChapterTitle(chapter, locale) ? { label: cTitle, href: url.chapter(locale, chapter) } : { label: t('nav.browse'), href: `${url.chapters(locale)}#ch-${chapter.id}` },
@@ -54,8 +56,6 @@ const nextLabel = next ? displayTitle(next.title, locale) : null;
           <p class="mb-2 text-sm"><a href={groupHref} class="font-semibold text-primary no-underline hover:underline">{groupTitle}</a></p>
           <h1 class="h-display text-[1.75rem] md:text-[2.4rem]" lang={title.fallback ? title.lang : undefined}>{title.text}</h1>
           {altTitle && <p class:list={['mt-2', CONTENT_TEXT_CLASS[altLang], altLang === 'ar' ? 'text-2xl text-primary font-semibold leading-[1.7] ltr:text-left' : 'text-base text-muted']} lang={altLang}>{altTitle}</p>}
-          {topic.printed && <p class="mt-4 panel p-3 text-sm text-muted max-w-2xl" data-printed>{t(topic.printed.edition === 'ur' ? 'topic.printedUr' : 'topic.printed', { v: topic.printed.volume, p: topic.printed.page })}{topic.printed.edition !== 'ur' && topic.title.ur && <> {t('topic.urTitleFromUr')}</>}</p>}
-          {topic.added && <p class="mt-4 panel p-3 text-sm text-muted max-w-2xl" data-added>{topic.added.verses.map((k, i) => <>{i > 0 && (locale === 'en' ? ', ' : '، ')}<bdi dir="ltr">{k}</bdi></>)}{t('topic.added', { refs: '', v: topic.added.volume, p: topic.added.page })}</p>}
           <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
             <span class="flex flex-wrap items-center gap-2">
               <span class="count">{n('count.verses', topic.verses.length)}</span>
@@ -65,6 +65,7 @@ const nextLabel = next ? displayTitle(next.title, locale) : null;
           </div>
         </header>
 
+        <WordTip locale={locale} class="mt-6" />
         <div class="mt-6 flex flex-col gap-4">
           {topic.verses.map((key, i) => <VerseCard locale={locale} verseKey={key} currentTopicId={topic.id} index={i} />)}
         </div>
@@ -89,9 +90,8 @@ const nextLabel = next ? displayTitle(next.title, locale) : null;
             </div>
             <ol class="flex flex-col gap-0.5" data-siblings>
               {siblingTopics.map((tp) => { const tt = displayTitle(tp.title, locale); return (
-                <li><a href={url.topic(locale, tp)} class="row-link !py-2 !px-2 text-sm justify-between" aria-current={tp.id === topic.id ? 'page' : undefined}>
-                  <span class="min-w-0" lang={tt.fallback ? tt.lang : undefined}>{tt.text}</span>
-                  <span class="text-xs text-muted tabular-nums shrink-0">{tp.verses.length}</span>
+                <li><a href={url.topic(locale, tp)} class="sib" aria-current={tp.id === topic.id ? 'page' : undefined}>
+                  <span lang={tt.fallback ? tt.lang : undefined}>{tt.text}</span><small>{tp.verses.length}</small>
                 </a></li>
               ); })}
             </ol>
@@ -100,7 +100,7 @@ const nextLabel = next ? displayTitle(next.title, locale) : null;
       )}
     </div>
   </div>
-  <nav class="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 backdrop-blur-sm" style="padding-bottom: env(safe-area-inset-bottom)" aria-label={t('nav.contents')}>
+  <nav class="reading-bar lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 backdrop-blur-sm" style="padding-bottom: env(safe-area-inset-bottom)" aria-label={t('nav.contents')}>
     <div class="container-x h-16 flex items-center gap-2">
       {prev ? <a href={url.topic(locale, prev)} rel="prev" class="btn-icon shrink-0" aria-label={`${t('nav.prevTopic')}: ${prevLabel!.text}`}><Icon name="arrow-prev" size={18} /></a> : <span class="w-10 shrink-0"></span>}
       <button type="button" data-toc-open class="flex-1 min-w-0 flex items-center gap-2.5 h-11 px-3 rounded-full bg-sunken text-start" aria-haspopup="dialog">
@@ -115,7 +115,7 @@ const nextLabel = next ? displayTitle(next.title, locale) : null;
   </nav>
 
   <dialog class="qe-sheet" data-toc aria-labelledby="sheet-title">
-    <div class="flex items-start gap-3 p-4 border-b border-line">
+    <div class="qe-sheet-head flex items-start gap-3 p-4 border-b border-line" data-sheet-grip>
       <div class="min-w-0 flex-1">
         <a href={chapterAnchor} class="flex items-center gap-2 text-xs text-muted no-underline"><span class="num-tile !w-5 !h-5 !text-[0.65rem] !rounded-md">{chapter.id}</span><span class="line-clamp-1">{cTitle}</span></a>
         <h2 id="sheet-title" class="mt-2 font-semibold leading-snug"><a href={groupHref} class="text-ink no-underline">{groupTitle}</a></h2>
@@ -125,9 +125,8 @@ const nextLabel = next ? displayTitle(next.title, locale) : null;
     {/* With siblings, the list is copied from the desktop sidebar when the sheet opens: long sections weigh a lot. */}
     <ol class="relative flex flex-col gap-0.5 p-2 overflow-auto" data-toc-list>
       {siblingTopics.length === 1 && siblingTopics.map((tp) => { const tt = displayTitle(tp.title, locale); return (
-        <li><a href={url.topic(locale, tp)} class="row-link !py-2.5 !px-2.5 text-[0.95rem] justify-between" aria-current={tp.id === topic.id ? 'page' : undefined}>
-          <span class="min-w-0" lang={tt.fallback ? tt.lang : undefined}>{tt.text}</span>
-          <span class="text-xs text-muted tabular-nums shrink-0">{tp.verses.length}</span>
+        <li><a href={url.topic(locale, tp)} class="sib" aria-current={tp.id === topic.id ? 'page' : undefined}>
+          <span lang={tt.fallback ? tt.lang : undefined}>{tt.text}</span><small>{tp.verses.length}</small>
         </a></li>
       ); })}
     </ol>
@@ -138,6 +137,7 @@ const nextLabel = next ? displayTitle(next.title, locale) : null;
 
   <div hidden data-last={JSON.stringify({ href: url.topic(locale, topic), title: title.text, group: groupTitle })} data-locale={locale}></div>
   <VerseActions />
+  <WordSheet locale={locale} />
 </Base>
 
 <script>
@@ -150,11 +150,7 @@ const nextLabel = next ? displayTitle(next.title, locale) : null;
     const list = sheet?.querySelector('[data-toc-list]');
     if (list && !list.children.length) {
       for (const li of document.querySelectorAll('[data-siblings] > li')) {
-        const copy = li.cloneNode(true) as HTMLElement;
-        const a = copy.querySelector('a')!;
-        a.classList.remove('!py-2', '!px-2', 'text-sm');
-        a.classList.add('!py-2.5', '!px-2.5', 'text-[0.95rem]');
-        list.append(copy);
+        list.append(li.cloneNode(true));
       }
     }
     sheet?.showModal();

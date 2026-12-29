@@ -1,4 +1,5 @@
 ---
+import Icon from './Icon.astro';
 /**
  * Local bookmark toggle. Stores a locale-independent record in localStorage
  * (`qe-bookmarks`) so the bookmarks page can list it in any language.
@@ -7,20 +8,20 @@ import type { Locale } from '../i18n/config';
 import { useT } from '../i18n/ui';
 import type { Localised } from '../schemas/processed';
 
-interface Props { locale: Locale; kind: 'topic' | 'verse'; id: string; path: string; titles: Localised; class?: string }
-const { locale, kind, id, path, titles, class: cls } = Astro.props;
+interface Props { locale: Locale; kind: 'topic' | 'verse'; id: string; class?: string; /** Topics. */ path?: string; titles?: Localised; /** Verses: surah name in English and Arabic; the rest of the record follows from the id. */ names?: [string, string] }
+const { locale, kind, id, path, titles, names, class: cls } = Astro.props;
 const { t } = useT(locale);
-const record = JSON.stringify({ kind, id, path, titles });
+const record = names ? undefined : JSON.stringify({ kind, id, path, titles });
 ---
 <button
   type="button"
   class:list={['btn-outline qe-bookmark', cls]}
   aria-pressed="false"
   data-bookmark={record}
-  data-label-add={t('bookmarks.add')}
-  data-label-remove={t('bookmarks.remove')}
+  data-bookmark-verse={names && id}
+  data-names={names?.join('|')}
 >
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"></path></svg>
+  <Icon name="bookmark" size={15} />
   <span>{t('bookmarks.add')}</span>
 </button>
 
@@ -31,14 +32,17 @@ const record = JSON.stringify({ kind, id, path, titles });
   const write = (list: Rec[]) => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {} };
 
   for (const btn of document.querySelectorAll<HTMLButtonElement>('.qe-bookmark')) {
-    const rec: Rec = JSON.parse(btn.dataset.bookmark!);
+    const key = btn.dataset.bookmarkVerse;
+    const [en, ar] = (btn.dataset.names ?? '').split('|');
+    const rec: Rec = key
+      ? { kind: 'verse', id: key, path: `verses/${key.replace(':', '/')}/`, titles: { en: `${en} ${key}`, ur: `${ar} ${key}`, ar: `${ar} ${key}` } }
+      : JSON.parse(btn.dataset.bookmark!);
     const sameAs = (r: Rec) => r.kind === rec.kind && r.id === rec.id;
     const paint = () => {
       const on = read().some(sameAs);
       btn.setAttribute('aria-pressed', String(on));
-      btn.querySelector('span')!.textContent = on ? btn.dataset.labelRemove! : btn.dataset.labelAdd!;
-      btn.querySelector('path')!.setAttribute('fill', on ? 'currentColor' : 'none');
-      btn.classList.toggle('is-on', on);
+      btn.querySelector('span')!.textContent = (on ? document.body.dataset.saved : document.body.dataset.save)!;
+            btn.classList.toggle('is-on', on);
     };
     btn.addEventListener('click', () => {
       const list = read();

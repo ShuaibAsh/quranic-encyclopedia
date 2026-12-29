@@ -23,6 +23,7 @@ const EXTRACT_DIR = join(ROOT, 'data/raw/extracted');
 const OUT_DIR = join(ROOT, 'data/processed');
 const CHAPTER_TITLES = join(ROOT, 'src/config/chapter-titles.json');
 const SUPPLEMENT = join(ROOT, 'data/raw/supplement/topics.json');
+const VERSE_NOTES = join(ROOT, 'data/raw/supplement/verse-notes.json');
 const VERSE_ADDITIONS = join(ROOT, 'data/raw/supplement/verse-additions.json');
 
 type Issue = { type: string; detail: string; where?: string };
@@ -312,6 +313,21 @@ if (supplementCount || addedCount) {
   for (const v of verses.values()) v.topicIds.sort((a, b) => orderOf.get(a)! - orderOf.get(b)!);
 }
 
+// ---------- Footnotes printed under verses (absent from the source archive, which only keeps their marks) ----------
+let noteCount = 0;
+if (existsSync(VERSE_NOTES)) {
+  const raw: { notes: ({ verse: string } & NonNullable<Verse['notes']>)[] } = JSON.parse(readFileSync(VERSE_NOTES, 'utf8'));
+  for (const { verse: key, ...notes } of raw.notes) {
+    const v = verses.get(key);
+    if (!v) { issue('verse-note-unknown-verse', `note for ${key}: verse not in the data`, 'supplement/verse-notes.json'); continue; }
+    v.notes = notes;
+    for (const l of ['en', 'ur'] as const) for (const n of notes[l] ?? []) {
+      noteCount++;
+      if (n.mark && !v.translations[l]?.includes(n.mark)) issue('verse-note-mark', `${key} (${l}): mark ${n.mark} not in the translation`, 'supplement/verse-notes.json');
+    }
+  }
+}
+
 // Chapters without verified titles are a documented, known limitation.
 for (const c of chapters.values()) if (!c.titleVerified) issue('missing-chapter-title', `chapter ${c.id}: title not present in source archive`);
 
@@ -400,5 +416,5 @@ writeFileSync(join(OUT_DIR, 'word-index.json'), JSON.stringify(wordIndex));
 writeFileSync(join(OUT_DIR, 'issues.json'), JSON.stringify(issues, null, 1));
 
 const byType = issues.reduce<Record<string, number>>((acc, i) => ((acc[i.type] = (acc[i.type] ?? 0) + 1), acc), {});
-console.log('Imported', dataset.meta.counts, `(incl. ${supplementCount} supplement topics, ${addedCount} added verses)`);
+console.log('Imported', dataset.meta.counts, `(incl. ${supplementCount} supplement topics, ${addedCount} added verses, ${noteCount} verse notes)`);
 console.log('Issues', byType);

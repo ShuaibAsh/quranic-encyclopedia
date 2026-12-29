@@ -1,14 +1,16 @@
 ---
+import Icon from './Icon.astro';
 import { withBase } from '../lib/base';
 /**
  * Client-side search over chapter / category / topic titles of the current locale
- * (+ Arabic and English titles as secondary keys) and verse references (e.g. 2:153).
+ * (+ Arabic and English titles as secondary keys), headwords of the word index, verse texts and references (e.g. 2:153).
+ * Known equivalents and typing errors are handled in lib/search.ts. `full`: results stay in the page (search page).
  * The index (~/<locale>/search-index.json) is fetched lazily on first focus.
  */
 import type { Locale } from '../i18n/config';
 import { useT } from '../i18n/ui';
-interface Props { locale: Locale; autofocus?: boolean; verseLimit?: number; size?: 'lg' | 'sm' }
-const { locale, autofocus = false, verseLimit = 5, size = 'lg' } = Astro.props;
+interface Props { locale: Locale; autofocus?: boolean; full?: boolean; size?: 'lg' | 'sm'; /** Words of the index before topics (word index page). */ wordsFirst?: boolean; placeholder?: string }
+const { locale, autofocus = false, full = false, size = 'lg', wordsFirst = false, placeholder } = Astro.props;
 const uid = `${locale}-${size}`;
 const { t } = useT(locale);
 const labels = {
@@ -19,20 +21,24 @@ const labels = {
   loading: t('search.loading'),
   titles: t('search.titles'),
   inVerses: t('search.inVerses'),
-  types: { chapter: t('chapter.label'), category: t('category.label'), topic: t('topic.label'), verse: t('nav.verses') },
+  corrected: t('search.corrected'),
+  words: t('search.words'),
+  seeAll: t('search.seeAll'),
+  showAll: t('search.showAll'),
+  types: { chapter: t('chapter.label'), category: t('category.label'), topic: t('topic.label'), verse: t('nav.verses'), word: t('search.word') },
 };
 ---
-<div class="qe-search relative" data-locale={locale} data-verse-limit={verseLimit} data-labels={JSON.stringify(labels)}>
+<div class="qe-search relative" data-locale={locale} data-full={full ? '' : undefined} data-words-first={wordsFirst ? '' : undefined} data-labels={JSON.stringify(labels)}>
   <form role="search" action={withBase(`/${locale}/search/`)} method="get" class:list={['qe-field', size === 'lg' ? 'qe-field-lg' : 'qe-field-sm']}>
     <label class="sr-only" for={`q-${uid}`}>{t('search.label')}</label>
-    <svg width={size === 'lg' ? 22 : 17} height={size === 'lg' ? 22 : 17} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" class="text-accent shrink-0" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+    <Icon name="search" size={size === 'lg' ? 22 : 17} class="text-accent" />
     <input
       id={`q-${uid}`}
       name="q"
       type="search"
       autocomplete="off"
       spellcheck="false"
-      placeholder={t('search.placeholder')}
+      placeholder={placeholder ?? t('search.placeholder')}
       class="flex-1 min-w-0 bg-transparent outline-none placeholder:text-muted"
       role="combobox"
       aria-expanded="false"
@@ -41,9 +47,9 @@ const labels = {
       autofocus={autofocus}
     />
     {size === 'lg' && <button type="submit" class="btn hidden sm:inline-flex">{t('nav.search')}</button>}
-    {size === 'lg' && <button type="submit" class="btn sm:hidden !w-10 !h-10 !p-0 shrink-0" aria-label={t('nav.search')}><svg class="flip-rtl" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg></button>}
+    {size === 'lg' && <button type="submit" class="btn sm:hidden !w-10 !h-10 !p-0 shrink-0" aria-label={t('nav.search')}><Icon name="arrow-next" size={18} /></button>}
   </form>
-  <ul id={`r-${uid}`} role="listbox" class="qe-results hidden absolute inset-x-0 top-full mt-2 z-50 max-h-[min(70vh,34rem)] overflow-auto card p-1.5 text-start" style="box-shadow:var(--shadow-pop)"></ul>
+  <ul id={`r-${uid}`} role="listbox" class:list={['qe-results hidden text-start', full ? 'mt-4 pb-12' : 'absolute inset-x-0 top-full mt-2 z-50 max-h-[min(70vh,34rem)] overflow-auto card p-1.5']} style={full ? undefined : 'box-shadow:var(--shadow-pop)'}></ul>
   <p class="qe-status sr-only" aria-live="polite"></p>
 </div>
 
@@ -51,16 +57,23 @@ const labels = {
   import { normalizeForSearch } from '../lib/normalize';
   import { BASE, withBase } from '../lib/base';
   import { parseReferenceQuery, isValidVerse } from '../lib/quran';
+  import { correctQuery, queryTerms, searchEntries, searchWords, synonymsOf, vocabulary, type Entry, type Word } from '../lib/search';
 
-  type Entry = [type: 'c' | 'g' | 't', href: string, title: string, sub: string, keys: string, count: number];
   type Index = { entries: Entry[]; verses: string[] };
-  const cache = new Map<string, Promise<Index>>();
-  const load = (locale: string) => {
-    if (!cache.has(locale)) cache.set(locale, fetch(withBase(`/${locale}/search-index.json`)).then((r) => r.json()));
-    return cache.get(locale)!;
+  const cache = new Map<string, Promise<unknown>>();
+  const loadJson = <T,>(path: string): Promise<T> => {
+    if (!cache.has(path)) {
+      const p = fetch(withBase(path)).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
+      p.catch(() => cache.delete(path));
+      cache.set(path, p);
+    }
+    return cache.get(path) as Promise<T>;
   };
+  const load = (locale: string) => loadJson<Index>(`/${locale}/search-index.json`);
+  const loadWords = () => loadJson<Record<string, Word[]>>('/word-search.json').catch(() => ({}));
+  let vocab: Map<string, number> | null = null;
 
-  type PagefindResult = { data: () => Promise<{ url: string; meta: Record<string, string> }> };
+  type PagefindResult = { data: () => Promise<{ url: string; content?: string; meta: Record<string, string> }> };
   type Pagefind = { search: (q: string) => Promise<{ results: PagefindResult[] }> };
   let pagefind: Promise<Pagefind | null> | null = null;
   const loadPagefind = () =>
@@ -75,7 +88,10 @@ const labels = {
 
   for (const root of document.querySelectorAll<HTMLElement>('.qe-search')) {
     const locale = root.dataset.locale!;
-    const verseLimit = Number(root.dataset.verseLimit);
+    const full = root.dataset.full !== undefined;
+    const LIMIT = full ? { titles: 12, words: 6, verses: 20 } : { titles: 6, words: 3, verses: 4 };
+    const wordsFirst = root.dataset.wordsFirst !== undefined;
+    if (wordsFirst) Object.assign(LIMIT, { titles: 3, words: 12, verses: 0 });
     let runId = 0;
     const L = JSON.parse(root.dataset.labels!);
     const input = root.querySelector('input')!;
@@ -93,65 +109,112 @@ const labels = {
 
     const highlight = (text: string, terms: string[]) => {
       // Highlight only for scripts where normalisation is near-identity (Latin); RTL text stays intact.
-      let out = escapeHtml(text);
-      for (const term of terms) {
-        if (!/^[a-z0-9]+$/.test(term) || term.length < 2) continue;
-        out = out.replace(new RegExp(`(${term})`, 'gi'), '<mark class="bg-accent/30 text-inherit rounded-sm">$1</mark>');
-      }
-      return out;
+      const latin = terms.filter((t) => /^[a-z0-9 ]{2,}$/.test(t)).sort((x, y) => y.length - x.length);
+      if (!latin.length) return escapeHtml(text);
+      return text.split(new RegExp(`\\b((?:${latin.join('|')})[a-z]*)`, 'gi')).map((part, i) => (i % 2 ? `<mark class="bg-accent/30 text-inherit rounded-sm">${escapeHtml(part)}</mark>` : escapeHtml(part))).join('');
     };
+    const group = (label: string) => `<li role="presentation" class="px-3 pt-3 pb-1.5 text-xs font-semibold text-muted">${escapeHtml(label)}</li>`;
+    /** A group of results: the first ones, and on the search page a button for the others. */
+    const section = (label: string, items: string[], limit: number, total = items.length) => {
+      if (!items.length) return '';
+      const rest = full && items.length > limit ? `<li role="presentation" class="px-3 py-2"><button type="button" class="btn-outline" data-show-all>${escapeHtml(L.showAll.replace('{n}', String(items.length)))}</button></li><template>${items.slice(limit).join('')}</template>` : '';
+      return group(`${label} (${total})`) + items.slice(0, limit).join('') + rest;
+    };
+
+    /** Verses that really contain the words searched (Pagefind also returns near misses). */
+    async function searchVerses(query: string) {
+      const pf = await loadPagefind();
+      if (!pf) return null;
+      const res = await pf.search(query);
+      const terms = queryTerms(query);
+      const data = (await Promise.all(res.results.slice(0, LIMIT.verses).map((r) => r.data()))).filter((d) => {
+        if (d.content === undefined) return true;
+        const text = ` ${normalizeForSearch(d.content)}`;
+        return terms.every((t) => text.includes(/^[a-z0-9]+$/.test(t) ? ` ${t}` : t));
+      });
+      return data.length ? { data, total: res.results.length } : null;
+    }
 
     async function run() {
       const q = input.value.trim();
+      const id = ++runId;
+      if (full) history.replaceState(null, '', q ? `?q=${encodeURIComponent(q)}` : location.pathname);
       if (!q) return close();
       const ref = parseReferenceQuery(q);
       const idx = await load(locale);
+      if (id !== runId) return;
       if (ref) {
         const key = `${ref.surah}:${ref.ayah}`;
         if (!isValidVerse(ref.surah, ref.ayah)) return render(`<li class="px-3 py-3 text-sm text-muted">${escapeHtml(L.invalid)}</li>`);
         if (!idx.verses.includes(key)) return render(`<li class="px-3 py-3 text-sm text-muted">${escapeHtml(key)} — ${escapeHtml(L.notIndexed)}</li>`);
         return render(option(withBase(`/${locale}/verses/${ref.surah}/${ref.ayah}/`), `<span dir="ltr">${key}</span>`, '', L.openVerse));
       }
-      const nq = normalizeForSearch(q);
-      const terms = nq.split(' ').filter(Boolean);
-      if (!terms.length) return close();
-      const id = ++runId;
-      const scored: [number, Entry][] = [];
-      for (const e of idx.entries) {
-        const keys = e[4];
-        if (!terms.every((t) => keys.includes(t))) continue;
-        const ownTitle = normalizeForSearch(e[2]);
-        let score = 0;
-        if (ownTitle === nq) score += 100;
-        else if (ownTitle.startsWith(nq)) score += 60;
-        else if (ownTitle.includes(nq)) score += 40;
-        for (const t of terms) if (new RegExp(`(^| )${t}`).test(ownTitle)) score += 10;
-        score += e[0] === 'c' ? 6 : e[0] === 'g' ? 4 : 0;
-        score -= ownTitle.length / 40;
-        scored.push([score, e]);
-      }
-      scored.sort((a, b) => b[0] - a[0]);
-      const top = scored.slice(0, 30);
-      status.textContent = String(scored.length);
-      const group = (label: string) => `<li role="presentation" class="px-3 pt-3 pb-1.5 text-xs font-semibold text-muted">${escapeHtml(label)}</li>`;
-      const titleHtml = top.length ? group(L.titles) + top.map(([, e]) => option(e[1], highlight(e[2], terms), escapeHtml(e[3]), typeLabel[e[0]])).join('') : '';
-      render(titleHtml || `<li class="px-3 py-3 text-sm text-muted">${escapeHtml(L.noResults)}</li>`);
+      let nq = normalizeForSearch(q);
+      if (!nq) return close();
+      let titles = searchEntries(idx.entries, nq);
+      let words = searchWords({}, nq);
+      const parts = { note: '', titles: '', words: '', verses: '' };
+      const seeAll = full ? '' : `<li role="option"><a href="${withBase(`/${locale}/search/`)}?q=${encodeURIComponent(q)}" class="block rounded-xl px-3 py-2.5 text-center font-semibold text-primary no-underline hover:bg-sunken aria-selected:bg-tint">${escapeHtml(L.seeAll)}</a></li>`;
+      const paint = (done = false) => {
+        const html = wordsFirst ? parts.words + parts.titles : parts.titles + parts.words + parts.verses;
+        if (!html && !done) return render(`<li class="px-3 py-3 text-sm text-muted">${escapeHtml(L.loading)}</li>`);
+        const chosen = active;
+        render(html ? parts.note + html + seeAll : `<li class="px-3 py-3 text-sm text-muted">${escapeHtml(L.noResults)}</li>`);
+        if (chosen >= 0) select(chosen);
+      };
+      const paintTitles = () => {
+        const terms = queryTerms(nq);
+        const marks = [...terms, ...terms.flatMap(synonymsOf)];
+        status.textContent = String(titles.length);
+        parts.titles = section(L.titles, titles.slice(0, full ? undefined : LIMIT.titles).map((e) => option(e[1], highlight(e[2], marks), escapeHtml(e[3]), typeLabel[e[0]])), LIMIT.titles, titles.length);
+      };
+      paintTitles();
+      paint();
 
-      // Full-text verse search (Pagefind), matched against the normalised index copy.
-      if (nq.length < 3) return;
-      const pf = await loadPagefind();
-      if (!pf || id !== runId) return;
-      const res = await pf.search(nq);
-      const data = await Promise.all(res.results.slice(0, verseLimit).map((r) => r.data()));
-      if (id !== runId || !data.length) return;
-      const verseHtml = group(`${L.inVerses} (${res.results.length})`) + data.map((d) =>
+      const letters = await loadWords();
+      if (id !== runId) return;
+      words = searchWords(letters, nq);
+      let verses = nq.length < 3 || wordsFirst ? null : await searchVerses(nq);
+      if (id !== runId) return;
+      if (!titles.length && !words.length && !verses) {
+        // Nothing at all: a typing error?
+        const fixed = correctQuery(nq, (vocab ??= vocabulary(idx.entries)));
+        if (fixed) {
+          nq = fixed;
+          titles = searchEntries(idx.entries, nq);
+          words = searchWords(letters, nq);
+          if (titles.length || words.length) parts.note = `<li role="presentation" class="px-3 pt-3 text-sm text-muted">${escapeHtml(L.corrected.replace('{q}', nq))}</li>`;
+          paintTitles();
+        }
+      }
+      parts.words = section(L.words, words.slice(0, full ? 60 : LIMIT.words).map(({ letter, word: [n, w, , meaning, count] }) =>
+        option(withBase(`/${locale}/words/${letter}/#w-${n}`), `<span class="t-ar text-[1.25rem]" lang="ar">${escapeHtml(w)}</span>`, `<span lang="en"><bdi>${escapeHtml(meaning)}</bdi></span> · <bdi>${count}×</bdi>`, L.types.word)), LIMIT.words, words.length);
+      paint(!nq || nq.length < 3 || wordsFirst);
+      if (nq.length < 3 || wordsFirst) return;
+
+      const first = queryTerms(nq).map((t) => synonymsOf(t)[0] ?? t).join(' ');
+      verses ??= await searchVerses(nq) ?? (first !== nq ? await searchVerses(first) : null);
+      if (id !== runId) return;
+      if (verses) parts.verses = section(L.inVerses, verses.data.map((d) =>
         option(d.url, `<span dir="ltr">${escapeHtml(d.meta.title ?? '')}</span> <span class="text-muted">${escapeHtml(d.meta.surah ?? '')}</span>`,
-          escapeHtml(d.meta.snippet ?? ''), L.types.verse)).join('');
-      render(titleHtml + verseHtml);
+          escapeHtml(d.meta.snippet ?? ''), L.types.verse)), LIMIT.verses, verses.total);
+      paint(true);
     }
+    const select = (i: number) => {
+      const items = [...list.querySelectorAll<HTMLAnchorElement>('a')];
+      active = i;
+      items.forEach((a, j) => a.setAttribute('aria-selected', String(j === i)));
+      return items[i];
+    };
+    list.addEventListener('click', (ev) => {
+      const btn = (ev.target as HTMLElement).closest('[data-show-all]');
+      const li = btn?.closest('li');
+      const rest = li?.nextElementSibling;
+      if (rest instanceof HTMLTemplateElement) { li!.replaceWith(rest.content); rest.remove(); }
+    });
 
     let timer: number | undefined;
-    input.addEventListener('focus', () => load(locale));
+    input.addEventListener('focus', () => { load(locale).catch(() => {}); loadWords(); });
     input.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(run, 120); });
     input.addEventListener('keydown', (ev) => {
       const items = [...list.querySelectorAll<HTMLAnchorElement>('a')];
@@ -159,14 +222,13 @@ const labels = {
         if (!items.length) return;
         ev.preventDefault();
         active = (active + (ev.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-        items.forEach((a, i) => a.setAttribute('aria-selected', String(i === active)));
-        items[active]!.scrollIntoView({ block: 'nearest' });
+        select(active)!.scrollIntoView({ block: 'nearest' });
       } else if (ev.key === 'Enter') {
         const target = items[active >= 0 ? active : 0];
         if (target) { ev.preventDefault(); location.href = target.href; }
-      } else if (ev.key === 'Escape') close();
+      } else if (ev.key === 'Escape' && !full) close();
     });
-    document.addEventListener('click', (ev) => { if (!root.contains(ev.target as Node)) close(); });
+    document.addEventListener('click', (ev) => { if (!full && !root.contains(ev.target as Node)) close(); });
     const initial = input.autofocus ? new URLSearchParams(location.search).get('q') : null;
     if (initial) input.value = initial;
     if (input.value) run();

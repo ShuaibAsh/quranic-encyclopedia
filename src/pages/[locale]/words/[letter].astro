@@ -9,7 +9,8 @@ import Breadcrumbs from '../../../components/Breadcrumbs.astro';
 import Icon from '../../../components/Icon.astro';
 import { LOCALE_CODES, type Locale } from '../../../i18n/config';
 import { useT } from '../../../i18n/ui';
-import { url, verseByKey, wordLetters, wordParts } from '../../../lib/data';
+import { withBase } from '../../../lib/base';
+import { ARABIC_LETTERS, url, verseByKey, wordLetters, wordParts } from '../../../lib/data';
 import { normalizeForSearch } from '../../../lib/normalize';
 import type { WordLetter } from '../../../schemas/processed';
 
@@ -21,22 +22,21 @@ const { letter } = Astro.props as { letter: WordLetter };
 const { t } = useT(locale);
 // English pages cite the English edition when it has been transcribed, the others the Urdu one.
 const source = ((locale === 'en' && letter.sourceEn) || letter.source || letter.sourceEn)!;
-const range = [source, ...(source.edition === 'en' ? letter.sourceEnMore ?? [] : [])].map((r) => t('words.range', { v: r.volume, a: r.pageStart, b: r.pageEnd })).join(locale === 'en' ? '; ' : '؛ ');
 const englishOnly = locale === 'ur' && letter.entries.every((e) => !e.meaning.ur);
 const occurrences = letter.entries.reduce((s, e) => s + e.refs.length, 0);
 
 const partsOf = new Map<number, number[]>();
 wordParts(letter).forEach((part, i) => part.forEach((e) => partsOf.set(e.n, [...(partsOf.get(e.n) ?? []), i + 1])));
-const FALLBACK_REFS = 40; // references listed until the verses are fetched
 const entries = letter.entries.map((e) => {
-  const links = [...new Map(e.refs.map((r) => [r.key, { key: r.key, href: r.status !== 'basmala' && verseByKey.has(r.key) ? url.verse(locale, r.key) : null }])).values()];
+  // References without a page here (basmala, verse outside the topics) end with "!".
+  const refs = [...new Map(e.refs.map((r) => [r.key, r.status !== 'basmala' && verseByKey.has(r.key) ? r.key : `${r.key}!`])).values()].join(' ');
   const glosses = (['en', 'ur'] as const)
     .filter((l) => e.meaning[l] && (locale === 'ar' || locale === l || !e.meaning[locale]))
     .map((l) => ({ lang: l, text: e.meaning[l]! }));
-  const q = [e.rasm, e.word ?? '', e.meaning.en ?? '', e.meaning.ur ?? ''].map(normalizeForSearch).join(' ');
-  const printedPage = source.edition === 'en' ? e.pageEn : e.page;
-  const page = e.volumeEn && source.edition === 'en' ? `${printedPage} (${t('words.volume', { v: e.volumeEn })})` : `${printedPage ?? ''}`;
-  return { ...e, links, q, glosses, printedPage: page, parts: partsOf.get(e.n)! };
+  const word = e.word ?? e.rasm;
+  const plain = normalizeForSearch(word).includes(normalizeForSearch(e.rasm)) ? undefined : e.rasm; // other spelling, for the filter
+  const printed = `${(source.edition === 'en' && e.volumeEn) || source.volume} ${source.edition === 'en' ? e.pageEn : e.page}`;
+  return { n: e.n, count: e.count, word, plain, refs, glosses, printed, parts: partsOf.get(e.n)! };
 });
 ---
 <Base locale={locale} path={`words/${letter.number}/`} title={`${letter.title} — ${t('words.title')}`} description={t('words.intro')}>
@@ -50,9 +50,12 @@ const entries = letter.entries.map((e) => {
         <p class="mt-1 flex flex-wrap gap-2"><span class="count">{t('words.summary', { w: letter.entries.length, o: occurrences })}</span></p>
       </div>
     </header>
-    <p class="mt-4 text-sm text-muted max-w-2xl">{t('words.from', { r: range })} {t('words.headwordNote')}{englishOnly && ` ${t('words.englishOnly')}`}</p>
+    {englishOnly && <p class="mt-4 text-sm text-muted">{t('words.englishOnly')}</p>}
 
-    <div class="sticky top-[4.25rem] z-20 -mx-2 px-2 py-3 mt-4 bg-[var(--c-bg)]/90 backdrop-blur">
+    <nav class="letter-strip" aria-label={t('words.letters')} dir="rtl">
+      {wordLetters.map((l) => <a href={url.wordLetter(locale, l.number)} aria-current={l.number === letter.number ? 'page' : undefined} aria-label={l.title} lang="ar">{ARABIC_LETTERS[l.number - 1]}</a>)}
+    </nav>
+    <div class="word-filter sticky z-20 -mx-2 px-2 py-3 bg-bg">
       <label class="qe-field qe-field-sm !h-11">
         <span class="text-muted shrink-0"><Icon name="search" size={16} /></span>
         <span class="sr-only">{t('words.filter')}</span>
@@ -60,27 +63,11 @@ const entries = letter.entries.map((e) => {
       </label>
     </div>
 
-    <ol class="mt-2 flex flex-col gap-2.5" data-words data-parts={url.wordLetter(locale, letter.number)} data-more={t('words.more')}>
+    {/* Kept bare: a letter has up to 1,800 entries. References, verses and the printed page are added when an entry is opened. */}
+    <ol class="mt-2 flex flex-col gap-2.5" data-words data-parts={url.wordLetter(locale, letter.number)} data-verses={withBase(`/${locale}/verses/`)} data-more={t('words.more')} data-page={t('words.page')}>
       {entries.map((e) => (
-        <li id={`w-${e.n}`} class="scroll-mt-32" data-q={e.q}>
-          <details class="card word overflow-hidden">
-            <summary class="flex items-center gap-4 p-4 md:px-5 cursor-pointer select-none">
-              <span class="word-head t-ar shrink-0" lang="ar">{e.word ?? e.rasm}</span>
-              <span class="min-w-0 flex flex-col">
-                {e.glosses.map((g) => (
-                  <span class:list={['text-[1.02rem] text-ink/85', g.lang === 'ur' ? 't-ur leading-[1.9]' : 'leading-relaxed']} lang={g.lang}><bdi>{g.text}</bdi></span>
-                ))}
-              </span>
-              <span class="flex-1"></span>
-              <span class="count shrink-0" title={t('words.timesLabel', { n: e.count })}>{t('words.times', { n: e.count })}</span>
-              <svg class="chev text-muted shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
-            </summary>
-            <div class="border-t border-line" data-word-body data-part={e.parts[0]} data-last={e.parts.length > 1 ? e.parts.at(-1) : undefined}><ol class="flex flex-wrap gap-2 p-4 md:px-5">
-              {e.links.slice(0, FALLBACK_REFS).map((r) => <li>{r.href ? <a href={r.href} class="ref-pill"><span dir="ltr">{r.key}</span></a> : <span class="ref-pill wv-off"><span dir="ltr">{r.key}</span></span>}</li>)}
-              {e.links.length > FALLBACK_REFS && <li class="text-sm text-muted self-center" dir="ltr">+{e.links.length - FALLBACK_REFS}</li>}
-            </ol></div>
-            <p class="px-4 md:px-5 py-2 text-xs text-muted border-t border-line">{t('words.page', { p: e.printedPage })}{e.refs.length !== e.count && <> · {t('words.countGap', { c: e.count, r: e.refs.length })}</>}</p>
-          </details>
+        <li id={`w-${e.n}`} data-q={e.plain}>
+          <details class="card word"><summary><span class="word-head" lang="ar">{e.word}</span><span class="word-gloss">{e.glosses.map((g) => <bdi lang={g.lang}>{g.text}</bdi>)}</span><span class="count">{t('words.times', { n: e.count })}</span></summary><div data-word-body data-part={e.parts[0]} data-last={e.parts.length > 1 ? e.parts.at(-1) : undefined} data-refs={e.refs} data-p={e.printed}></div></details>
         </li>
       ))}
     </ol>
@@ -89,13 +76,31 @@ const entries = letter.entries.map((e) => {
 </Base>
 
 <style is:global>
-  .word-head { font-family: var(--f-quran); font-size: 1.7rem; line-height: 1.6; color: var(--c-primary); min-width: 5.5rem; text-align: start; }
-  .word summary:hover .word-head { color: var(--c-ink); }
+  .letter-strip { display: flex; gap: 0.35rem; margin: 1.25rem -1rem 0; padding: 0 1rem 0.25rem; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+  .letter-strip::-webkit-scrollbar { display: none; }
+  .letter-strip a { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 12px; font-family: var(--f-arabic); font-size: 1.3rem; line-height: 1; text-decoration: none; color: var(--c-text); background: var(--c-sunken); }
+  .letter-strip a:hover { background: var(--c-tint); color: var(--c-primary); }
+  .letter-strip a[aria-current] { background: var(--c-primary); color: var(--c-on-primary); }
+  @media (min-width: 64rem) { .letter-strip { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; } }
+  .word-filter { top: calc(4.25rem + env(safe-area-inset-top)); }
+  .word { overflow: hidden; }
+  .word summary { display: flex; align-items: center; gap: 1rem; padding: 1rem; user-select: none; }
+  .word summary::after { content: ''; flex: none; width: 0.5rem; height: 0.5rem; margin-inline-end: 0.2rem; border: solid var(--c-muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform 0.2s ease; }
+  [dir='rtl'] .word summary::after { transform: rotate(135deg); }
+  .word[open] > summary::after { transform: rotate(45deg) !important; }
+  .word-gloss { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; font-size: 1.02rem; line-height: 1.625; }
+  .word-gloss [lang='ur'] { font-family: var(--f-urdu); line-height: 1.9; }
+  .word .count { flex: none; }
+  .word [data-word-body] { border-top: 1px solid var(--c-line); }
+  .word-refs { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 1rem; }
+  .word-page { padding: 0.5rem 1rem; font-size: 0.75rem; color: var(--c-muted); border-top: 1px solid var(--c-line); }
+  .word-head { flex: none; direction: rtl; unicode-bidi: isolate; font-family: var(--f-quran); font-size: 1.7rem; line-height: 1.6; color: var(--c-primary); min-width: 5.5rem; text-align: start; }
+  .word summary:hover .word-head { color: var(--c-text); }
   .word[open] > summary { background: var(--c-sunken); }
   .word .word-more { display: block; width: 100%; padding: 0.9rem; border-top: 1px solid var(--c-line); color: var(--c-primary); font-weight: 600; cursor: pointer; }
   .word .word-more:hover { background: var(--c-sunken); }
   .word .word-more:disabled { opacity: 0.5; }
-  [data-words] > li { content-visibility: auto; contain-intrinsic-size: auto 5rem; }
+  [data-words] > li { scroll-margin-top: 9rem; content-visibility: auto; contain-intrinsic-size: auto 5rem; }
   .word .word-verse { font-size: calc(var(--quran-size) * 0.82); line-height: 2.1; }
   .word a.chip { white-space: normal; height: auto; max-width: 100%; border-radius: 0.9rem; }
   .word .word-verse mark { background: color-mix(in srgb, var(--c-accent) 28%, transparent); color: inherit; border-radius: 4px; padding-inline: 2px; }
@@ -104,14 +109,14 @@ const entries = letter.entries.map((e) => {
   .wv > li + li { border-top: 1px solid var(--c-line); }
   .wv-ref, .wv-topics { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.75rem; font-size: 0.875rem; color: var(--c-muted); }
   .wv-topics { gap: 0.375rem 0.5rem; margin-top: 0.75rem; }
-  .wv .word-verse { margin-top: 0.5rem; color: var(--c-ink); }
+  .wv .word-verse { margin-top: 0.5rem; color: var(--c-text); }
   .wv .wv-tr { margin-top: 0.5rem; font-size: 0.92rem; line-height: 1.625; color: var(--c-muted); }
   .wv .wv-tr[lang='ur'] { font-size: 1rem; }
   .wv .wv-none { margin-top: 0.5rem; font-size: 0.875rem; color: var(--c-muted); }
   .wv .wv-off, .word .wv-off { background: transparent; color: var(--c-muted); border: 1px solid var(--c-line); }
   .wv .wv-topics a { font-size: 0.8rem; color: var(--c-primary); text-decoration: none; }
   .wv .wv-topics a.chip:hover { border-color: var(--c-primary); }
-  @media (min-width: 48rem) { .wv > li { padding-inline: 1.25rem; } }
+  @media (min-width: 48rem) { .word summary, .word-refs, .word-page { padding-inline: 1.25rem; } .wv > li { padding-inline: 1.25rem; } }
 </style>
 
 <script>
@@ -121,16 +126,47 @@ const entries = letter.entries.map((e) => {
   const empty = document.querySelector<HTMLElement>('[data-word-empty]');
   // The verses often write a long alif as a mark: قانتين must find قٰنتين.
   const bare = (s: string) => (/[؀-ۿ]/.test(s) ? s.replace(/ا/g, '') : s);
+  let keys: string[] | null = null; // text searched, prepared at the first use
   input?.addEventListener('input', () => {
+    keys ??= items.map((li) => normalizeForSearch([li.dataset.q ?? '', ...[...li.querySelectorAll('.word-head, .word-gloss bdi')].map((x) => x.textContent)].join(' ')));
     const q = normalizeForSearch(input.value);
     let shown = 0;
-    for (const li of items) {
-      const ok = !q || li.dataset.q!.includes(q) || (bare(q) !== '' && bare(li.dataset.q!).includes(bare(q)));
+    for (const [i, li] of items.entries()) {
+      const ok = !q || keys[i]!.includes(q) || (bare(q) !== '' && bare(keys[i]!).includes(bare(q)));
       li.hidden = !ok;
       if (ok) shown++;
     }
     empty?.classList.toggle('hidden', shown > 0);
   });
+  /** The plain references of an entry, shown until its verses arrive (or when they cannot be loaded). */
+  const list = document.querySelector<HTMLElement>('[data-words]')!;
+  const showRefs = (body: HTMLElement) => {
+    const refs = body.dataset.refs!.split(' ');
+    const ol = document.createElement('ol');
+    ol.className = 'word-refs';
+    for (const r of refs.slice(0, 40)) {
+      const key = r.replace('!', '');
+      const chip = document.createElement(r === key ? 'a' : 'span');
+      chip.className = r === key ? 'ref-pill' : 'ref-pill wv-off';
+      if (chip instanceof HTMLAnchorElement) chip.href = `${list.dataset.verses}${key.replace(':', '/')}/`;
+      const s = document.createElement('span');
+      s.dir = 'ltr';
+      s.textContent = key;
+      chip.append(s);
+      const li = document.createElement('li');
+      li.append(chip);
+      ol.append(li);
+    }
+    if (refs.length > 40) { const li = document.createElement('li'); li.dir = 'ltr'; li.textContent = `+${refs.length - 40}`; ol.append(li); }
+    body.replaceChildren(ol);
+    if (!body.nextElementSibling) {
+      const [v, p] = body.dataset.p!.split(' ');
+      const page = document.createElement('p');
+      page.className = 'word-page';
+      page.textContent = list.dataset.page!.replace('{v}', v!).replace('{p}', p!);
+      body.after(page);
+    }
+  };
   // Verses are fetched per group of entries when one is opened; the plain references stay if that fails.
   const base = document.querySelector<HTMLElement>('[data-words]')?.dataset.parts;
   const parts = new Map<string, Promise<Document>>();
@@ -174,6 +210,7 @@ const entries = letter.entries.map((e) => {
       const body = details.querySelector<HTMLElement>('[data-word-body]');
       if (!details.open || !body || body.dataset.state) return;
       body.dataset.state = 'loading';
+      showRefs(body);
       body.setAttribute('aria-busy', 'true');
       try {
         const verses = (await loadPart(body.dataset.part!)).querySelector(`[data-word-verses="${li.id.slice(2)}"]`);
@@ -193,5 +230,7 @@ const entries = letter.entries.map((e) => {
     if (target) target.open = true;
   };
   openFromHash();
+  const here = document.querySelector<HTMLElement>('.letter-strip [aria-current]');
+  if (here) here.parentElement!.scrollLeft += here.getBoundingClientRect().left - here.parentElement!.getBoundingClientRect().left - here.parentElement!.clientWidth / 2 + 22;
   addEventListener('hashchange', openFromHash);
 </script>

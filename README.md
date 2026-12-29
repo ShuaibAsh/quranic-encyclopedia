@@ -13,7 +13,9 @@ Full audit: [docs/data-audit.md](docs/data-audit.md). Raw and processed data are
 
 ## Getting started
 
-Requirements: Node.js ≥ 22.
+New contributor? Follow [CONTRIBUTING.md](CONTRIBUTING.md): the data is in a separate private repository.
+
+Requirements: Node.js ≥ 22.23.
 
 ```bash
 npm install

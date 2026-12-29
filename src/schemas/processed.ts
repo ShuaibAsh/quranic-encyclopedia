@@ -68,6 +68,13 @@ export const TopicSchema = z.object({
   added: z.object({ verses: z.array(VerseKeySchema), volume: z.number().int(), page: z.number().int() }).optional(),
 });
 
+/**
+ * A footnote printed under the verse in the book (data/raw/supplement/verse-notes.json), as transcribed.
+ * `mark` is the sign the source translation keeps for it (*, ٭, (1)); absent when the source has none.
+ */
+export const VerseNoteSchema = z.object({ mark: z.string().min(1).optional(), text: z.string().min(1), volume: z.number().int(), page: z.number().int() });
+export type VerseNote = z.infer<typeof VerseNoteSchema>;
+
 export const VerseSchema = z.object({
   key: VerseKeySchema,
   surah: z.number().int().min(1).max(114),
@@ -78,6 +85,7 @@ export const VerseSchema = z.object({
     en: z.string().nullable(),
     ur: z.string().nullable(),
   }),
+  notes: z.object({ en: z.array(VerseNoteSchema).optional(), ur: z.array(VerseNoteSchema).optional() }).optional(),
   /** Topic IDs referencing this verse (reverse index), in encyclopedia order, unique. */
   topicIds: z.array(z.number().int()),
 });
